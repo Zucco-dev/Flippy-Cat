@@ -1,5 +1,4 @@
-
-const CACHE_NAME = "flippy-cat-v2";
+const CACHE_NAME = "flippy-cat-v3";
 
 const FILES = [
     "./",
@@ -13,7 +12,11 @@ const FILES = [
 
 self.addEventListener("install", event => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then(cache => cache.addAll(FILES))
+        caches.open(CACHE_NAME).then(cache =>
+            // allSettled: se um arquivo (ex.: um ícone) faltar,
+            // os demais ainda são guardados e o service worker instala.
+            Promise.allSettled(FILES.map(file => cache.add(file)))
+        )
     );
 
     self.skipWaiting();

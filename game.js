@@ -556,6 +556,8 @@ let pipeTimer = 0;
 let pipesUntilSpecial = 0;
 let toastTimer = null;
 let recordBeatenThisMatch = false;
+let gameOverTime = 0;
+const RESTART_DELAY = 700;
 
 let scenariosPanel;
 let scenariosButton;
@@ -563,9 +565,28 @@ let coinsDisplay;
 
 const GRAVITY = 0.00085;
 const FLAP_FORCE = -0.32;
-const PIPE_SPEED = 0.13;
+const PIPE_SPEED = 0.13;          // velocidade inicial
+const PIPE_SPEED_MAX = 0.175;     // velocidade máxima
+const PIPE_SPACING = 214;         // distância entre canos (px), constante
 const PIPE_WIDTH = 56;
-const PIPE_GAP = 155;
+const PIPE_GAP = 155;             // vão inicial
+const PIPE_GAP_MIN = 126;         // vão mínimo
+const DIFFICULTY_MAX_SCORE = 25;  // pontuação em que a dificuldade chega ao máximo
+
+let currentPipeSpeed = PIPE_SPEED;
+
+// 0 = começo do jogo, 1 = dificuldade máxima.
+function getDifficulty() {
+    return Math.min(1, score / DIFFICULTY_MAX_SCORE);
+}
+
+function getCurrentGap() {
+    return Math.round(PIPE_GAP - (PIPE_GAP - PIPE_GAP_MIN) * getDifficulty());
+}
+
+function getTargetPipeSpeed() {
+    return PIPE_SPEED + (PIPE_SPEED_MAX - PIPE_SPEED) * getDifficulty();
+}
 const CAT_HALF_WIDTH = 27;
 const CAT_HALF_HEIGHT = 25;
 
@@ -734,7 +755,10 @@ function updateCoinsDisplay() {
 function earnCoin(amount = 1) {
     player.coins += amount;
     trackDailyMissionProgress("coins", amount);
-    savePlayer();
+
+    // Durante a partida o progresso é salvo no fim (ou ao sair do jogo).
+    if (state !== "running") savePlayer();
+
     updateCoinsDisplay();
 }
 
@@ -1622,6 +1646,7 @@ function resetGame() {
     pipeTimer = 0;
     pipesUntilSpecial = 0;
     pipes = [];
+    currentPipeSpeed = PIPE_SPEED;
     player.consecutivePipes = 0;
 
     bird = {
@@ -1643,8 +1668,39 @@ function resetGame() {
     draw();
 }
 
+function resumeGame() {
+    if (state !== "paused") return;
+
+    state = "running";
+    lastTime = 0;
+    gameMessage.hidden = true;
+    animationId = requestAnimationFrame(gameLoop);
+}
+
+function pauseGame() {
+    if (state !== "running") return;
+
+    state = "paused";
+    stopGame();
+    draw();
+
+    showGameMessage(
+        "Pausado ⏸️",
+        "Toque para continuar.",
+        "CONTINUAR"
+    );
+}
+
 function startGame() {
+    if (state === "paused") {
+        resumeGame();
+        return;
+    }
+
     if (state === "running") return;
+
+    // Evita reiniciar sem querer com toques feitos logo após perder.
+    if (state === "over" && performance.now() - gameOverTime < RESTART_DELAY) return;
 
     if (player.matches > 0 && state === "over") {
         player.restarts++;
@@ -1657,6 +1713,7 @@ function startGame() {
     pipeTimer = 0;
     pipesUntilSpecial = 0;
     pipes = [];
+    currentPipeSpeed = PIPE_SPEED;
     player.consecutivePipes = 0;
     recordBeatenThisMatch = false;
 
@@ -1707,8 +1764,10 @@ canvas.addEventListener("pointerdown", event => {
         startGame();
     } else if (state === "running") {
         flap();
+    } else if (state === "paused") {
+        resumeGame();
     } else if (state === "over") {
-        resetGame();
+        if (performance.now() - gameOverTime >= RESTART_DELAY) resetGame();
     }
 });
 
@@ -1727,14 +1786,23 @@ document.addEventListener("keydown", event => {
         startGame();
     } else if (state === "running") {
         flap();
+    } else if (state === "paused") {
+        resumeGame();
     }
 });
 
 document.addEventListener("visibilitychange", () => {
     if (document.hidden && state === "running") {
-        endGame();
+        pauseGame();
     }
 });
+
+// Garante que nada se perde se o navegador fechar a página no meio da partida.
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) savePlayer();
+});
+
+window.addEventListener("pagehide", savePlayer);
 
 // ========================================
 // OBSTÁCULOS
@@ -1742,12 +1810,13 @@ document.addEventListener("visibilitychange", () => {
 
 function createPipe() {
     const margin = 65;
+    const gap = getCurrentGap();
 
     // Canos especiais aparecem aleatoriamente, sem ficarem muito próximos.
     const isSpecial = pipesUntilSpecial === 0 && Math.random() < 0.22;
     const moveAmplitude = 55;
     const minTop = margin + (isSpecial ? moveAmplitude : 0);
-    const maxTop = canvas.height - PIPE_GAP - margin - (isSpecial ? moveAmplitude : 0);
+    const maxTop = canvas.height - gap - margin - (isSpecial ? moveAmplitude : 0);
     const topHeight = minTop + Math.random() * Math.max(1, maxTop - minTop);
 
     if (isSpecial) {
@@ -1759,7 +1828,7 @@ function createPipe() {
     const pipe = {
         x: canvas.width + 10,
         top: topHeight,
-        bottom: topHeight + PIPE_GAP,
+        bottom: topHeight + gap,
         passed: false,
         special: isSpecial,
         coinCollected: false
@@ -1788,13 +1857,16 @@ function update(delta) {
 
     bird.rotation = Math.min(0.8, Math.max(-0.45, bird.velocity * 1.5));
 
-    if (pipeTimer >= 1650) {
+    // A velocidade sobe suavemente; o espaçamento entre canos se mantém.
+    currentPipeSpeed += (getTargetPipeSpeed() - currentPipeSpeed) * Math.min(1, delta * 0.002);
+
+    if (pipeTimer >= PIPE_SPACING / currentPipeSpeed) {
         createPipe();
         pipeTimer = 0;
     }
 
     for (const pipe of pipes) {
-        pipe.x -= PIPE_SPEED * delta;
+        pipe.x -= currentPipeSpeed * delta;
 
         if (pipe.special) {
             pipe.moveTime += delta * 0.0018;
@@ -1845,8 +1917,11 @@ function update(delta) {
             if (score > player.record) {
                 registerRecord();
                 player.record = score;
-                updateProgress();
-                savePlayer();
+
+                // Atualização leve; os painéis são redesenhados no fim da partida.
+                player.level = Math.floor(player.record / 5) + 1;
+                levelElement.textContent = player.level;
+                recordElement.textContent = player.record;
             }
 
             checkAllAchievements();
@@ -1887,8 +1962,44 @@ function getCurrentScenario() {
     return SCENARIOS.find(s => s.id === player.selectedScenario) || SCENARIOS[0];
 }
 
+// Cenários sem animação própria: a decoração é desenhada uma vez e reaproveitada.
+const STATIC_SCENERY = new Set(["candy", "city", "volcano"]);
+const sceneryCache = {};
+
+function getSceneryTile(scenario, drawDecorations) {
+    if (!STATIC_SCENERY.has(scenario.decoration)) return null;
+
+    const key = `${scenario.id}-${canvas.width}x${canvas.height}`;
+
+    if (!sceneryCache[key]) {
+        const tile = document.createElement("canvas");
+        tile.width = canvas.width;
+        tile.height = canvas.height;
+
+        // Desenha a decoração sozinha no canvas principal e copia o resultado.
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawDecorations();
+        tile.getContext("2d").drawImage(canvas, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+
+        sceneryCache[key] = tile;
+    }
+
+    return sceneryCache[key];
+}
+
 function drawBackground() {
     const scenario = getCurrentScenario();
+
+    // Monta o cache antes de pintar o céu, para não apagar nada.
+    const sceneryTile = getSceneryTile(scenario, () => {
+        if (scenario.decoration === "candy") drawCandyDecorations();
+        else if (scenario.decoration === "city") drawCityDecorations();
+        else if (scenario.decoration === "volcano") drawVolcanoDecorations();
+    });
 
     const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
     gradient.addColorStop(0, scenario.skyTop);
@@ -1916,12 +2027,17 @@ function drawBackground() {
         ? (elapsed * 0.025) % canvas.width
         : 0;
 
-    ctx.save();
-    ctx.translate(-sceneryOffset, 0);
-    drawDecorations();
-    ctx.translate(canvas.width, 0);
-    drawDecorations();
-    ctx.restore();
+    if (sceneryTile) {
+        ctx.drawImage(sceneryTile, -sceneryOffset, 0);
+        ctx.drawImage(sceneryTile, canvas.width - sceneryOffset, 0);
+    } else {
+        ctx.save();
+        ctx.translate(-sceneryOffset, 0);
+        drawDecorations();
+        ctx.translate(canvas.width, 0);
+        drawDecorations();
+        ctx.restore();
+    }
 
     ctx.fillStyle = scenario.ground;
     ctx.fillRect(0, canvas.height - 12, canvas.width, 12);
@@ -2788,6 +2904,12 @@ function drawMenuLobbyBackground(target, width, height, scenario, time, offset) 
 
 function animateMenuFlight(timestamp) {
     if (!menu.hidden && !document.hidden) {
+        // Limita a animação do menu a ~30 fps para poupar bateria.
+        if (menuFlightLastTime !== null && timestamp - menuFlightLastTime < 30) {
+            requestAnimationFrame(animateMenuFlight);
+            return;
+        }
+
         const delta = menuFlightLastTime === null
             ? 16
             : Math.min(timestamp - menuFlightLastTime, 50);
@@ -2862,6 +2984,7 @@ function endGame() {
     if (state !== "running") return;
 
     state = "over";
+    gameOverTime = performance.now();
     stopGame();
 
     playLoseSound();
@@ -2877,13 +3000,94 @@ function endGame() {
     updateProgress();
     checkAllAchievements();
 
-    draw();
+    startDeathAnimation();
+}
 
-    showGameMessage(
-        "Fim de jogo! 🐱",
-        `Você fez ${score} ponto(s)! Recorde: ${player.record}.`,
-        "JOGAR NOVAMENTE"
-    );
+// ========================================
+// ANIMAÇÃO DE MORTE
+// ========================================
+
+const DEATH_MESSAGE_DELAY = 600; // ms até aparecer "Fim de jogo"
+const DEATH_SHAKE_TIME = 350;    // ms de tremor da tela
+const DEATH_FLASH_TIME = 180;    // ms do flash branco
+
+function startDeathAnimation() {
+    const reducedMotion = window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const death = {
+        time: 0,
+        last: null,
+        spin: (Math.random() < 0.5 ? -1 : 1) * 0.012,
+        reducedMotion
+    };
+
+    // O gato dá um pulinho para cima e cai.
+    bird.velocity = -0.22;
+
+    function frame(timestamp) {
+        if (state !== "over") return;
+
+        if (death.last === null) death.last = timestamp;
+
+        const delta = Math.min(timestamp - death.last, 32);
+        death.last = timestamp;
+        death.time += delta;
+
+        bird.velocity += GRAVITY * delta;
+        bird.y += bird.velocity * delta;
+
+        if (!death.reducedMotion) {
+            bird.rotation += death.spin * delta;
+        }
+
+        drawDeathFrame(death);
+
+        if (death.time >= DEATH_MESSAGE_DELAY) {
+            animationId = null;
+
+            showGameMessage(
+                "Fim de jogo! 🐱",
+                `Você fez ${score} ponto(s)! Recorde: ${player.record}.`,
+                "JOGAR NOVAMENTE"
+            );
+            return;
+        }
+
+        animationId = requestAnimationFrame(frame);
+    }
+
+    animationId = requestAnimationFrame(frame);
+}
+
+function drawDeathFrame(death) {
+    ctx.save();
+
+    // Tremor da tela, diminuindo até parar.
+    if (!death.reducedMotion && death.time < DEATH_SHAKE_TIME) {
+        const strength = 8 * (1 - death.time / DEATH_SHAKE_TIME);
+        ctx.translate(
+            (Math.random() * 2 - 1) * strength,
+            (Math.random() * 2 - 1) * strength
+        );
+    }
+
+    ctx.clearRect(-20, -20, canvas.width + 40, canvas.height + 40);
+    drawBackground();
+
+    for (const pipe of pipes) {
+        drawPipe(pipe);
+    }
+
+    drawCat();
+
+    ctx.restore();
+
+    // Flash branco rápido no impacto.
+    if (death.time < DEATH_FLASH_TIME) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.6 * (1 - death.time / DEATH_FLASH_TIME)})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
 }
 
 // ========================================
