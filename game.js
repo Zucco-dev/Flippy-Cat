@@ -45,6 +45,33 @@ const menu = $("menu");
 const gameScreen = $("gameScreen");
 const canvas = $("gameCanvas");
 const ctx = canvas.getContext("2d");
+
+// Tamanho lógico do jogo. O canvas em si usa a resolução real da tela
+// (setupCanvasResolution), então o desenho fica nítido em qualquer celular.
+const GAME_W = 360;
+const GAME_H = 520;
+
+function setupCanvasResolution() {
+    const cssWidth = canvas.clientWidth || GAME_W;
+    const scale = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * cssWidth / GAME_W));
+    const width = Math.round(GAME_W * scale);
+    const height = Math.round(GAME_H * scale);
+
+    if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+    }
+
+    ctx.setTransform(width / GAME_W, 0, 0, height / GAME_H, 0, 0);
+}
+
+setupCanvasResolution();
+
+window.addEventListener("resize", () => {
+    setupCanvasResolution();
+
+    if (state !== "running" && state !== "over") draw();
+});
 const menuFlightCanvas = $("menuFlightCanvas");
 const menuFlightCtx = menuFlightCanvas.getContext("2d");
 const menuCatArea = $("menuCatArea");
@@ -457,7 +484,7 @@ const ACHIEVEMENTS = [
     { id: "skilled_cat", category: "🏆 Pontuação", name: "Gato habilidoso", description: "Fazer 10 pontos em uma partida.", emoji: "🐱", test: p => p.record >= 10 },
     { id: "flying_high", category: "🏆 Pontuação", name: "Voando alto", description: "Fazer 25 pontos em uma partida.", emoji: "🚀", test: p => p.record >= 25 },
     { id: "unstoppable", category: "🏆 Pontuação", name: "Imparável", description: "Fazer 50 pontos em uma partida.", emoji: "🔥", test: p => p.record >= 50 },
-    { id: "sky_legend", category: "🏆 Pontuação", name: "Lenda dos céus", description: "Fazer 100 pontos em uma partida.", emoji: "👑", test: p => p.record >= 100 },
+    { id: "sky_legend", category: "🏆 Pontuação", name: "Lenda dos céus", description: "Fazer 80 pontos em uma partida.", emoji: "👑", test: p => p.record >= 80 },
 
     { id: "first_game", category: "🐱 Partidas", name: "Primeiro jogo", description: "Jogar pela primeira vez.", emoji: "🎮", test: p => p.matches >= 1 },
     { id: "persistent", category: "🐱 Partidas", name: "Persistente", description: "Jogar 10 partidas.", emoji: "🐾", test: p => p.matches >= 10 },
@@ -479,7 +506,7 @@ const ACHIEVEMENTS = [
 
     { id: "perfect_flight", category: "🐾 Habilidade", name: "Voo perfeito", description: "Passar por 5 obstáculos seguidos.", emoji: "🪽", test: p => p.consecutivePipes >= 5 },
     { id: "fearless", category: "🐾 Habilidade", name: "Sem medo", description: "Passar por 20 obstáculos seguidos.", emoji: "🦁", test: p => p.consecutivePipes >= 20 },
-    { id: "cat_reflexes", category: "🐾 Habilidade", name: "Reflexos felinos", description: "Fazer exatamente 15 pontos em uma partida.", emoji: "⚡", test: () => score === 15 },
+    { id: "cat_reflexes", category: "🐾 Habilidade", name: "Reflexos felinos", description: "Fazer exatamente 15 pontos em uma partida.", emoji: "⚡", test: () => state === "over" && score === 15 },
     { id: "almost_impossible", category: "🐾 Habilidade", name: "Quase impossível", description: "Fazer 30 pontos em uma partida.", emoji: "💫", test: () => score >= 30 },
     { id: "survivor", category: "🐾 Habilidade", name: "Sobrevivente", description: "Sobreviver por 2 minutos.", emoji: "⏱️", test: p => p.bestSurvival >= 120000 },
 
@@ -489,8 +516,8 @@ const ACHIEVEMENTS = [
     { id: "marathoner", category: "🌙 Dedicação", name: "Maratonista", description: "Jogar 20 partidas em um dia.", emoji: "🏃", test: p => p.dailyMatches >= 20 },
     { id: "legendary_veteran", category: "🌙 Dedicação", name: "Veterano lendário", description: "Acumular 500 partidas.", emoji: "🏅", test: p => p.matches >= 500 },
 
-    { id: "lucky_cat", category: "✨ Secretas", name: "Sorte de gato", description: "Conseguir exatamente 3 pontos.", emoji: "🍀", secret: true, test: () => false },
-    { id: "magic_number", category: "✨ Secretas", name: "Número mágico", description: "Fazer exatamente 13 pontos.", emoji: "🔮", secret: true, test: () => score === 13 },
+    { id: "lucky_cat", category: "✨ Secretas", name: "Sorte de gato", description: "Conseguir exatamente 3 pontos.", emoji: "🍀", secret: true, test: () => state === "over" && score === 3 },
+    { id: "magic_number", category: "✨ Secretas", name: "Número mágico", description: "Fazer exatamente 13 pontos.", emoji: "🔮", secret: true, test: () => state === "over" && score === 13 },
     { id: "perfectionist", category: "✨ Secretas", name: "Perfeccionista", description: "Bater o próprio recorde 5 vezes.", emoji: "💎", secret: true, test: p => p.recordsBroken >= 5 },
     { id: "complete_collection", category: "✨ Secretas", name: "Coleção completa", description: "Equipar todas as skins pelo menos uma vez.", emoji: "🎭", secret: true, test: p => p.skinsUsed.length === SKINS.length },
     { id: "king_of_skies", category: "✨ Secretas", name: "Rei dos céus", description: "Alcançar 150 pontos em uma partida.", emoji: "👑", secret: true, test: () => score >= 150 }
@@ -551,6 +578,12 @@ let bird = {};
 let pipes = [];
 let animationId = null;
 let lastTime = 0;
+let physicsAccumulator = 0;
+
+// A física roda em passos fixos (120 por segundo), então o jogo se comporta
+// igual em celulares de 30, 60 ou 120 fps.
+const PHYSICS_STEP = 1000 / 120;
+const MAX_STEPS_PER_FRAME = 12;
 let elapsed = 0;
 let pipeTimer = 0;
 let pipesUntilSpecial = 0;
@@ -1382,9 +1415,46 @@ dailyLoginButton.addEventListener("click", openDailyLogin);
 closeDailyLoginButton.addEventListener("click", closeDailyLogin);
 claimDailyLoginButton.addEventListener("click", claimDailyLogin);
 
+// Bolinha vermelha nos atalhos quando há algo para resgatar.
+function setRewardBadge(button, count, label, baseLabel) {
+    if (!button) return;
+
+    let badge = button.querySelector(".reward-badge");
+
+    if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "reward-badge";
+        badge.setAttribute("aria-hidden", "true");
+        button.appendChild(badge);
+    }
+
+    badge.hidden = count === 0;
+    badge.textContent = label;
+    button.classList.toggle("has-reward", count > 0);
+    button.setAttribute(
+        "aria-label",
+        count > 0 ? `${baseLabel} - recompensa disponível!` : baseLabel
+    );
+}
+
+function updateRewardBadges() {
+    refreshDailyState();
+
+    const giftReady = player.lastDailyLoginDate !== getLocalDateKey();
+
+    const missionsReady = getTodayMissions().filter(mission =>
+        !player.claimedDailyMissions.includes(mission.id) &&
+        validNumber(player.dailyMissionProgress[mission.id]) >= mission.target
+    ).length;
+
+    setRewardBadge(missionsButton, missionsReady, String(missionsReady), "Abrir missões diárias");
+    setRewardBadge(dailyLoginButton, giftReady ? 1 : 0, "!", "Abrir bônus diário");
+}
+
 function renderDailyPanel() {
     if (!dailyMissionList) return;
     refreshDailyState();
+    updateRewardBadges();
 
     const today = getLocalDateKey();
     const yesterday = new Date();
@@ -1562,13 +1632,8 @@ function showGameMessage(title, description, buttonText) {
 // ========================================
 
 function openGame() {
-    const nickname = nicknameInput.value.trim();
-
-    if (!nickname) {
-        showToast("Escolha seu nickname antes de jogar!");
-        nicknameInput.focus();
-        return;
-    }
+    // O nickname é opcional: sem nome, o jogador entra como "Visitante".
+    const nickname = nicknameInput.value.trim() || player.nickname || "Visitante";
 
     player.nickname = nickname.slice(0, 20);
     savePlayer();
@@ -1639,6 +1704,7 @@ function registerRecord() {
 // ========================================
 
 function resetGame() {
+    setupCanvasResolution();
     stopGame();
 
     score = 0;
@@ -1650,8 +1716,8 @@ function resetGame() {
     player.consecutivePipes = 0;
 
     bird = {
-        x: canvas.width * 0.28,
-        y: canvas.height * 0.45,
+        x: GAME_W * 0.28,
+        y: GAME_H * 0.45,
         velocity: 0,
         rotation: 0
     };
@@ -1673,6 +1739,7 @@ function resumeGame() {
 
     state = "running";
     lastTime = 0;
+    physicsAccumulator = 0;
     gameMessage.hidden = true;
     animationId = requestAnimationFrame(gameLoop);
 }
@@ -1718,8 +1785,8 @@ function startGame() {
     recordBeatenThisMatch = false;
 
     bird = {
-        x: canvas.width * 0.28,
-        y: canvas.height * 0.45,
+        x: GAME_W * 0.28,
+        y: GAME_H * 0.45,
         velocity: FLAP_FORCE,
         rotation: 0
     };
@@ -1728,6 +1795,7 @@ function startGame() {
 
     state = "running";
     lastTime = 0;
+    physicsAccumulator = 0;
     gameMessage.hidden = true;
 
     setMusicMode("game");
@@ -1744,6 +1812,7 @@ function stopGame() {
     }
 
     lastTime = 0;
+    physicsAccumulator = 0;
 }
 
 function flap() {
@@ -1800,6 +1869,7 @@ document.addEventListener("visibilitychange", () => {
 // Garante que nada se perde se o navegador fechar a página no meio da partida.
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) savePlayer();
+    else updateRewardBadges();
 });
 
 window.addEventListener("pagehide", savePlayer);
@@ -1816,7 +1886,7 @@ function createPipe() {
     const isSpecial = pipesUntilSpecial === 0 && Math.random() < 0.22;
     const moveAmplitude = 55;
     const minTop = margin + (isSpecial ? moveAmplitude : 0);
-    const maxTop = canvas.height - gap - margin - (isSpecial ? moveAmplitude : 0);
+    const maxTop = GAME_H - gap - margin - (isSpecial ? moveAmplitude : 0);
     const topHeight = minTop + Math.random() * Math.max(1, maxTop - minTop);
 
     if (isSpecial) {
@@ -1826,7 +1896,7 @@ function createPipe() {
     }
 
     const pipe = {
-        x: canvas.width + 10,
+        x: GAME_W + 10,
         top: topHeight,
         bottom: topHeight + gap,
         passed: false,
@@ -1904,16 +1974,6 @@ function update(delta) {
 
             scoreElement.textContent = score;
 
-            if (score === 3) {
-                const luckyAchievement = ACHIEVEMENTS.find(
-                    achievement => achievement.id === "lucky_cat"
-                );
-
-                if (luckyAchievement) {
-                    unlockAchievement(luckyAchievement);
-                }
-            }
-
             if (score > player.record) {
                 registerRecord();
                 player.record = score;
@@ -1932,7 +1992,7 @@ function update(delta) {
 
     if (
         bird.y - CAT_HALF_HEIGHT < 0 ||
-        bird.y + CAT_HALF_HEIGHT > canvas.height
+        bird.y + CAT_HALF_HEIGHT > GAME_H
     ) {
         endGame();
         return;
@@ -1962,395 +2022,1057 @@ function getCurrentScenario() {
     return SCENARIOS.find(s => s.id === player.selectedScenario) || SCENARIOS[0];
 }
 
-// Cenários sem animação própria: a decoração é desenhada uma vez e reaproveitada.
-const STATIC_SCENERY = new Set(["candy", "city", "volcano"]);
-const sceneryCache = {};
+// ========================================
+// CENÁRIOS (camadas com paralaxe)
+// ========================================
+//
+// Cada cenário é uma lista de camadas, de trás para frente:
+//   - camadas estáticas ({ speed, top, draw }) são desenhadas uma vez
+//     em um "tile" que se repete e rola com a velocidade da camada;
+//   - camadas vivas ({ live }) são desenhadas a cada frame (brilhos,
+//     vaga-lumes, fumaça, estrelas piscando...).
+// O mesmo código desenha o fundo do jogo e o fundo do menu.
 
-function getSceneryTile(scenario, drawDecorations) {
-    if (!STATIC_SCENERY.has(scenario.decoration)) return null;
+const SCENE_TAU = Math.PI * 2;
 
-    const key = `${scenario.id}-${canvas.width}x${canvas.height}`;
+const sceneryTiles = new Map();
+const glowSprites = {};
 
-    if (!sceneryCache[key]) {
-        const tile = document.createElement("canvas");
-        tile.width = canvas.width;
-        tile.height = canvas.height;
+function makeRng(seedText) {
+    let h = 1779033703 ^ seedText.length;
 
-        // Desenha a decoração sozinha no canvas principal e copia o resultado.
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        drawDecorations();
-        tile.getContext("2d").drawImage(canvas, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.restore();
-
-        sceneryCache[key] = tile;
+    for (let i = 0; i < seedText.length; i++) {
+        h = Math.imul(h ^ seedText.charCodeAt(i), 3432918353);
+        h = (h << 13) | (h >>> 19);
     }
 
-    return sceneryCache[key];
+    let a = h >>> 0;
+
+    return function () {
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function getGlowSprite(color) {
+    if (!glowSprites[color]) {
+        const size = 64;
+        const sprite = document.createElement("canvas");
+        sprite.width = size;
+        sprite.height = size;
+
+        const g = sprite.getContext("2d");
+        const gradient = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        gradient.addColorStop(0, `rgba(${color},1)`);
+        gradient.addColorStop(0.3, `rgba(${color},.4)`);
+        gradient.addColorStop(1, `rgba(${color},0)`);
+        g.fillStyle = gradient;
+        g.fillRect(0, 0, size, size);
+
+        glowSprites[color] = sprite;
+    }
+
+    return glowSprites[color];
+}
+
+// Brilho suave (sem shadowBlur, que é pesado em celular).
+function drawGlow(t, color, x, y, rx, alpha, ry = rx) {
+    t.globalAlpha = alpha;
+    t.drawImage(getGlowSprite(color), x - rx, y - ry, rx * 2, ry * 2);
+    t.globalAlpha = 1;
+}
+
+// Desenha algo no centro cx e também nas cópias que passam da borda do tile.
+function wrapped(W, cx, halfWidth, fn) {
+    for (const dx of [-W, 0, W]) {
+        if (cx + dx + halfWidth > 0 && cx + dx - halfWidth < W) fn(cx + dx);
+    }
+}
+
+function hillY(W, baseY, waves, x) {
+    let y = baseY;
+
+    for (const [k, amp, phase] of waves) {
+        y -= Math.sin((x / W) * SCENE_TAU * k + phase) * amp;
+    }
+
+    return y;
+}
+
+// k inteiro nas ondas => o contorno se emenda perfeitamente no tile.
+function hillPath(t, W, baseY, bottomY, waves) {
+    t.beginPath();
+    t.moveTo(0, bottomY);
+
+    for (let x = 0; x <= W; x += 4) {
+        t.lineTo(x, hillY(W, baseY, waves, x));
+    }
+
+    t.lineTo(W, bottomY);
+    t.closePath();
+}
+
+function drawSparkle(t, x, y, size, alpha, color) {
+    t.globalAlpha = alpha;
+    t.fillStyle = color;
+    t.beginPath();
+    t.moveTo(x, y - size);
+    t.quadraticCurveTo(x, y, x + size, y);
+    t.quadraticCurveTo(x, y, x, y + size);
+    t.quadraticCurveTo(x, y, x - size, y);
+    t.quadraticCurveTo(x, y, x, y - size);
+    t.fill();
+    t.globalAlpha = 1;
+}
+
+function drawMoon(t, x, y, r, glowColor, body = "#f4fff8", crater = "rgba(140,185,160,.35)") {
+    drawGlow(t, glowColor, x, y, r * 6, 0.5);
+
+    t.fillStyle = body;
+    t.beginPath();
+    t.arc(x, y, r, 0, SCENE_TAU);
+    t.fill();
+
+    t.fillStyle = crater;
+    [[-0.35, -0.2, 0.28], [0.3, 0.25, 0.2], [0.05, -0.45, 0.14]].forEach(([dx, dy, k]) => {
+        t.beginPath();
+        t.arc(x + dx * r, y + dy * r, k * r, 0, SCENE_TAU);
+        t.fill();
+    });
+}
+
+function drawTwinkles(t, W, limitY, time, count, color) {
+    t.fillStyle = color;
+
+    for (let i = 0; i < count; i++) {
+        const x = ((i * 0.618034 + 0.07) % 1) * W;
+        const y = ((i * 0.381966 + 0.11) % 1) * limitY;
+        t.globalAlpha = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(time / 500 + i * 1.9));
+        t.beginPath();
+        t.arc(x, y, i % 3 === 0 ? 1.6 : 1, 0, SCENE_TAU);
+        t.fill();
+    }
+
+    t.globalAlpha = 1;
+}
+
+function drawSoftCloud(t, x, y, scale, color) {
+    t.fillStyle = color;
+    t.beginPath();
+    t.arc(x - 22 * scale, y + 4 * scale, 13 * scale, 0, SCENE_TAU);
+    t.arc(x - 6 * scale, y - 6 * scale, 18 * scale, 0, SCENE_TAU);
+    t.arc(x + 14 * scale, y - 2 * scale, 15 * scale, 0, SCENE_TAU);
+    t.arc(x + 28 * scale, y + 5 * scale, 11 * scale, 0, SCENE_TAU);
+    t.rect(x - 24 * scale, y + 2 * scale, 52 * scale, 14 * scale);
+    t.fill();
+}
+
+// ---------- Floresta ----------
+
+function drawPine(t, x, baseY, h, w, dark, light) {
+    t.fillStyle = dark;
+    t.fillRect(x - w * 0.05, baseY - h * 0.06, w * 0.1, h * 0.08);
+
+    for (let i = 0; i < 4; i++) {
+        const apexY = baseY - h * (1 - i * 0.2);
+        const bottomY = apexY + h * 0.38;
+        const half = (w / 2) * (0.5 + i * 0.17);
+
+        t.fillStyle = dark;
+        t.beginPath();
+        t.moveTo(x, apexY);
+        t.lineTo(x + half, bottomY);
+        t.lineTo(x - half, bottomY);
+        t.closePath();
+        t.fill();
+
+        t.fillStyle = light;
+        t.beginPath();
+        t.moveTo(x, apexY);
+        t.lineTo(x + half, bottomY);
+        t.lineTo(x, bottomY);
+        t.closePath();
+        t.fill();
+    }
+}
+
+function drawPineRow(g, W, H, hz, rng, spacing, minH, maxH, width, baseY, dark, light) {
+    g.fillStyle = dark;
+    g.fillRect(0, baseY, W, hz + 2 - baseY);
+
+    const count = Math.ceil(W / spacing);
+
+    for (let i = 0; i < count; i++) {
+        const x = i * spacing + rng() * spacing;
+        const h = H * (minH + rng() * (maxH - minH));
+
+        wrapped(W, x, width / 2, cx => drawPine(g, cx, baseY, h, width, dark, light));
+    }
+}
+
+// ---------- Mundo Doce ----------
+
+function drawLollipop(g, x, baseY, h, r, c1, c2) {
+    const cy = baseY - h;
+
+    g.strokeStyle = "#fff4fa";
+    g.lineWidth = 3;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(x, baseY);
+    g.lineTo(x, cy);
+    g.stroke();
+
+    g.fillStyle = c1;
+    g.beginPath();
+    g.arc(x, cy, r, 0, SCENE_TAU);
+    g.fill();
+
+    g.strokeStyle = c2;
+    g.lineWidth = Math.max(2, r * 0.26);
+    g.beginPath();
+
+    for (let a = 0; a <= Math.PI * 4; a += 0.25) {
+        const rr = r * 0.82 * (a / (Math.PI * 4));
+        const px = x + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+
+        if (a === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+    }
+
+    g.stroke();
+
+    g.fillStyle = "rgba(255,255,255,.4)";
+    g.beginPath();
+    g.arc(x - r * 0.38, cy - r * 0.38, r * 0.2, 0, SCENE_TAU);
+    g.fill();
+}
+
+function drawCandyCane(g, x, baseY, h, color) {
+    g.lineCap = "round";
+    const draw = style => {
+        g.strokeStyle = style;
+        g.lineWidth = 7;
+        g.beginPath();
+        g.moveTo(x, baseY);
+        g.lineTo(x, baseY - h + 9);
+        g.arc(x + 9, baseY - h + 9, 9, Math.PI, 0);
+        g.stroke();
+    };
+
+    draw("#fff7fb");
+    g.lineCap = "butt";
+    g.setLineDash([5, 6]);
+    draw(color);
+    g.setLineDash([]);
+    g.lineCap = "round";
+}
+
+function drawGumdrop(g, x, baseY, r, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x, baseY, r, Math.PI, 0);
+    g.closePath();
+    g.fill();
+
+    g.fillStyle = "rgba(255,255,255,.55)";
+    [[-0.45, -0.35], [0.1, -0.6], [0.5, -0.25], [-0.1, -0.2]].forEach(([dx, dy]) => {
+        g.beginPath();
+        g.arc(x + dx * r, baseY + dy * r, 1.3, 0, SCENE_TAU);
+        g.fill();
+    });
+}
+
+// ---------- Cidade ----------
+
+const cityLayouts = new Map();
+
+function getCityLayout(W, H, hz) {
+    const key = `${W}|${H}|${hz}`;
+
+    if (cityLayouts.has(key)) return cityLayouts.get(key);
+
+    const rng = makeRng("city-layout");
+
+    const makeRow = (minW, maxW, minH, maxH) => {
+        const row = [];
+        let x = 0;
+
+        while (x < W) {
+            const w = minW + rng() * (maxW - minW);
+            const h = H * (minH + rng() * (maxH - minH));
+            const cols = Math.max(1, Math.floor((w - 6) / 8));
+            const rows = Math.max(1, Math.floor((h - 10) / 11));
+            const cells = [];
+
+            for (let i = 0; i < cols * rows; i++) cells.push(rng());
+
+            row.push({ x, w, h, cols, rows, cells });
+            x += w + 2 + rng() * 6;
+        }
+
+        return row;
+    };
+
+    const layout = {
+        far: makeRow(20, 36, 0.12, 0.28),
+        mid: makeRow(28, 48, 0.17, 0.37),
+        near: makeRow(40, 66, 0.1, 0.27)
+    };
+
+    // Os prédios mais altos do meio ganham uma luz de aviso.
+    [...layout.mid]
+        .sort((a, b) => b.h - a.h)
+        .slice(0, 3)
+        .forEach(building => { building.beacon = true; });
+
+    cityLayouts.set(key, layout);
+    return layout;
+}
+
+function drawBuilding(g, W, hz, b, wall, roof, litChance, warm, cool) {
+    wrapped(W, b.x + b.w / 2, b.w / 2, cx => {
+        const x = cx - b.w / 2;
+        const top = hz - b.h;
+
+        g.fillStyle = wall;
+        g.fillRect(x, top, b.w, b.h + 2);
+
+        g.fillStyle = roof;
+        g.fillRect(x - 1, top - 2, b.w + 2, 3);
+
+        for (let r = 0; r < b.rows; r++) {
+            for (let c = 0; c < b.cols; c++) {
+                const v = b.cells[r * b.cols + c];
+
+                if (v > litChance) continue;
+
+                g.fillStyle = v < litChance * 0.22 ? cool : warm;
+                g.globalAlpha = 0.55 + v * 0.45;
+                g.fillRect(x + 4 + c * 8, top + 6 + r * 11, 4, 5);
+            }
+        }
+
+        g.globalAlpha = 1;
+    });
+}
+
+// ---------- Vulcão ----------
+
+function volcanoParams(W, H, hz) {
+    const baseY = hz - H * 0.06;
+    const h = H * 0.36;
+
+    return { cx: W * 0.5, baseY, h, peakY: baseY - h, w: W * 0.95, craterW: W * 0.13 };
+}
+
+function drawVolcano(g, cx, baseY, w, h, craterW) {
+    const cone = g.createLinearGradient(0, baseY - h, 0, baseY);
+    cone.addColorStop(0, "#1f0910");
+    cone.addColorStop(1, "#12050a");
+
+    g.fillStyle = cone;
+    g.beginPath();
+    g.moveTo(cx - w / 2, baseY + 4);
+    g.quadraticCurveTo(cx - w * 0.17, baseY - h * 0.5, cx - craterW / 2, baseY - h);
+    g.lineTo(cx + craterW / 2, baseY - h);
+    g.quadraticCurveTo(cx + w * 0.17, baseY - h * 0.5, cx + w / 2, baseY + 4);
+    g.closePath();
+    g.fill();
+
+    // Rios de lava descendo pela encosta.
+    g.lineCap = "round";
+    [[-0.3, -0.12], [0.1, 0.05], [0.32, 0.17]].forEach(([start, end], i) => {
+        const x0 = cx + start * craterW;
+        const x1 = cx + end * w;
+
+        g.strokeStyle = "rgba(255,110,50,.85)";
+        g.lineWidth = 2.6 - i * 0.4;
+        g.beginPath();
+        g.moveTo(x0, baseY - h + 3);
+        g.quadraticCurveTo(x0 + (x1 - x0) * 0.2, baseY - h * 0.55, x1, baseY - h * 0.2);
+        g.stroke();
+
+        g.strokeStyle = "rgba(255,200,110,.6)";
+        g.lineWidth = 1;
+        g.stroke();
+    });
+
+    // Luz alaranjada na borda da encosta.
+    g.strokeStyle = "rgba(255,120,60,.35)";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(cx - w / 2, baseY + 4);
+    g.quadraticCurveTo(cx - w * 0.17, baseY - h * 0.5, cx - craterW / 2, baseY - h);
+    g.moveTo(cx + craterW / 2, baseY - h);
+    g.quadraticCurveTo(cx + w * 0.17, baseY - h * 0.5, cx + w / 2, baseY + 4);
+    g.stroke();
+
+    g.fillStyle = "#ff8a3d";
+    g.beginPath();
+    g.ellipse(cx, baseY - h, craterW / 2, 4, 0, 0, SCENE_TAU);
+    g.fill();
+
+    drawGlow(g, "255,120,50", cx, baseY - h, craterW * 1.8, 0.7, craterW * 1.1);
+}
+
+// ---------- Definição de todos os cenários ----------
+
+const SCENERY_DEFS = {
+    forest: [
+        {
+            live: (t, W, H, hz, time) => {
+                drawTwinkles(t, W, H * 0.4, time, 16, "#e8fff0");
+                drawMoon(t, W * 0.74, H * 0.19, Math.min(W, H) * 0.06, "180,255,210");
+            }
+        },
+        {
+            speed: 0.08, top: 0.4,
+            draw: (g, W, H, hz) => {
+                g.fillStyle = "#12453a";
+                hillPath(g, W, hz - H * 0.2, hz + 2, [[2, H * 0.03, 0.5], [5, H * 0.012, 1.7]]);
+                g.fill();
+            }
+        },
+        {
+            speed: 0.16, top: 0.45,
+            draw: (g, W, H, hz, rng) => drawPineRow(
+                g, W, H, hz, rng, 24, 0.1, 0.16, 26, hz - H * 0.1,
+                "#0f382c", "rgba(120,220,160,.09)"
+            )
+        },
+        {
+            // Névoa entre as árvores.
+            live: (t, W, H, hz, time) => {
+                for (let i = 0; i < 3; i++) {
+                    const x = ((time * 0.008 * (i + 1) + i * W * 0.4) % (W + 260)) - 130;
+                    drawGlow(t, "160,255,200", x, hz - H * (0.1 + i * 0.05), W * 0.45, 0.1, H * 0.06);
+                }
+            }
+        },
+        {
+            speed: 0.34, top: 0.45,
+            draw: (g, W, H, hz, rng) => drawPineRow(
+                g, W, H, hz, rng, 46, 0.17, 0.27, 40, hz - H * 0.02,
+                "#124a35", "rgba(150,255,190,.1)"
+            )
+        },
+        {
+            // Vaga-lumes passeando e piscando, com brilho de verdade.
+            live: (t, W, H, hz, time, scroll) => {
+                for (let i = 0; i < 16; i++) {
+                    const baseX = ((i * 0.618034 + 0.13) % 1) * W;
+                    const baseY = hz * (0.3 + ((i * 0.381966 + 0.07) % 1) * 0.58);
+                    const x = (((baseX - scroll * 0.4 + Math.sin(time / (900 + i * 70) + i * 2) * 18) % W) + W) % W;
+                    const y = baseY + Math.cos(time / (700 + i * 53) + i) * 13;
+                    const blink = Math.max(0, Math.sin(time / (520 + i * 41) + i * 1.7));
+                    const glow = 0.2 + 0.8 * blink * blink;
+
+                    drawGlow(t, "205,255,120", x, y, 8 + blink * 5, 0.25 + glow * 0.6);
+                    t.fillStyle = "#f6ffc8";
+                    t.globalAlpha = 0.35 + glow * 0.65;
+                    t.beginPath();
+                    t.arc(x, y, 1.5, 0, SCENE_TAU);
+                    t.fill();
+                    t.globalAlpha = 1;
+                }
+            }
+        },
+        {
+            // Folhas caindo devagar.
+            live: (t, W, H, hz, time, scroll) => {
+                for (let i = 0; i < 6; i++) {
+                    const baseX = ((i * 0.37 + 0.2) % 1) * W;
+                    const x = (((baseX - scroll * 0.55 + Math.sin(time / 700 + i) * 20) % W) + W) % W;
+                    const y = (time * 0.022 * (0.6 + (i % 3) * 0.25) + i * 97) % hz;
+
+                    t.save();
+                    t.translate(x, y);
+                    t.rotate(time / 420 + i);
+                    t.fillStyle = "rgba(140,230,150,.55)";
+                    t.beginPath();
+                    t.ellipse(0, 0, 3.6, 1.8, 0, 0, SCENE_TAU);
+                    t.fill();
+                    t.restore();
+                }
+            }
+        },
+        {
+            speed: 0.6, top: 0.86,
+            draw: (g, W, H, hz, rng) => {
+                g.fillStyle = "#07231a";
+                const count = Math.ceil(W / 28);
+
+                for (let i = 0; i < count; i++) {
+                    const x = i * 28 + rng() * 28;
+                    const r = 9 + rng() * 10;
+
+                    wrapped(W, x, r, cx => {
+                        g.beginPath();
+                        g.arc(cx, hz + 2, r, Math.PI, 0);
+                        g.fill();
+                    });
+                }
+
+                g.strokeStyle = "#0b3a28";
+                g.lineWidth = 1.2;
+
+                for (let i = 0; i < 40; i++) {
+                    const x = rng() * W;
+                    const h = 5 + rng() * 8;
+                    g.beginPath();
+                    g.moveTo(x, hz);
+                    g.lineTo(x + (rng() - 0.5) * 4, hz - h);
+                    g.stroke();
+                }
+            }
+        }
+    ],
+
+    space: [
+        {
+            speed: 0.03, top: 0,
+            draw: (g, W, H, hz) => {
+                [
+                    { x: 0.2, y: 0.25, r: 0.55, c: "150,90,255", a: 0.3 },
+                    { x: 0.82, y: 0.5, r: 0.5, c: "70,140,255", a: 0.22 },
+                    { x: 0.45, y: 0.8, r: 0.5, c: "255,100,200", a: 0.17 }
+                ].forEach(n => {
+                    wrapped(W, n.x * W, n.r * W, cx => drawGlow(g, n.c, cx, n.y * H, n.r * W, n.a, n.r * H * 0.55));
+                });
+            }
+        },
+        {
+            speed: 0.07, top: 0,
+            draw: (g, W, H, hz, rng) => {
+                g.fillStyle = "#ffffff";
+
+                for (let i = 0; i < 70; i++) {
+                    g.globalAlpha = 0.25 + rng() * 0.55;
+                    g.beginPath();
+                    g.arc(rng() * W, rng() * hz, 0.5 + rng() * 0.8, 0, SCENE_TAU);
+                    g.fill();
+                }
+
+                g.globalAlpha = 1;
+            }
+        },
+        {
+            live: (t, W, H, hz, time) => {
+                // Estrelas brilhantes piscando em cruz.
+                for (let i = 0; i < 14; i++) {
+                    const x = ((i * 0.618034 + 0.1) % 1) * W;
+                    const y = ((i * 0.381966 + 0.05) % 1) * hz * 0.75;
+                    const a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time / 420 + i * 2.3));
+                    drawSparkle(t, x, y, 3 + (i % 3) * 1.5, a, "#f2eaff");
+                }
+
+                // Estrela cadente de tempos em tempos.
+                const cycle = Math.floor(time / 6000);
+                const p = (time % 6000) / 800;
+
+                if (p < 1) {
+                    const hx = W * (1.02 - p * 0.9);
+                    const hy = H * (0.06 + ((cycle * 0.37) % 1) * 0.25) + p * H * 0.22;
+                    const tail = t.createLinearGradient(hx, hy, hx + 56, hy - 18);
+                    tail.addColorStop(0, "rgba(255,255,255,.95)");
+                    tail.addColorStop(1, "rgba(180,160,255,0)");
+
+                    t.globalAlpha = 1 - p * 0.6;
+                    t.strokeStyle = tail;
+                    t.lineWidth = 2;
+                    t.lineCap = "round";
+                    t.beginPath();
+                    t.moveTo(hx, hy);
+                    t.lineTo(hx + 56, hy - 18);
+                    t.stroke();
+                    t.globalAlpha = 1;
+                }
+            }
+        },
+        {
+            speed: 0.1, top: 0.08,
+            draw: (g, W, H, hz) => {
+                // Planeta com anel.
+                const px = W * 0.24;
+                const py = H * 0.3;
+                const pr = H * 0.075;
+
+                g.strokeStyle = "rgba(225,195,255,.5)";
+                g.lineWidth = 5;
+                g.beginPath();
+                g.ellipse(px, py, pr * 1.9, pr * 0.5, -0.3, Math.PI, SCENE_TAU);
+                g.stroke();
+
+                const body = g.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr);
+                body.addColorStop(0, "#f2b6ff");
+                body.addColorStop(0.6, "#9b5fe0");
+                body.addColorStop(1, "#4a2a8a");
+                g.fillStyle = body;
+                g.beginPath();
+                g.arc(px, py, pr, 0, SCENE_TAU);
+                g.fill();
+
+                g.beginPath();
+                g.ellipse(px, py, pr * 1.9, pr * 0.5, -0.3, 0, Math.PI);
+                g.stroke();
+
+                // Lua pequena.
+                const mx = W * 0.8;
+                const my = H * 0.19;
+                const moon = g.createRadialGradient(mx - 4, my - 4, 1, mx, my, H * 0.028);
+                moon.addColorStop(0, "#f4f0ff");
+                moon.addColorStop(1, "#8d86b8");
+                g.fillStyle = moon;
+                g.beginPath();
+                g.arc(mx, my, H * 0.028, 0, SCENE_TAU);
+                g.fill();
+            }
+        },
+        {
+            speed: 0.22, top: 0.68,
+            draw: (g, W, H, hz, rng) => {
+                g.fillStyle = "#1c1038";
+                hillPath(g, W, hz - H * 0.09, hz + 2, [[2, H * 0.03, 0.8], [5, H * 0.012, 2.1]]);
+                g.fill();
+
+                g.fillStyle = "rgba(60,36,110,.8)";
+
+                for (let i = 0; i < 7; i++) {
+                    const x = rng() * W;
+                    const y = hz - H * (0.015 + rng() * 0.05);
+                    const rx = 8 + rng() * 6;
+                    wrapped(W, x, 14, cx => {
+                        g.beginPath();
+                        g.ellipse(cx, y, rx, 2.5, 0, 0, SCENE_TAU);
+                        g.fill();
+                    });
+                }
+
+                // Cristais brilhando.
+                for (let i = 0; i < 6; i++) {
+                    const x = rng() * W;
+                    const base = hillY(W, hz - H * 0.09, [[2, H * 0.03, 0.8], [5, H * 0.012, 2.1]], x) + 3;
+                    const h = 10 + rng() * 14;
+
+                    wrapped(W, x, 16, cx => {
+                        drawGlow(g, "190,140,255", cx, base - h * 0.5, 16, 0.5);
+                        g.fillStyle = "#c9a2ff";
+                        g.beginPath();
+                        g.moveTo(cx - 4, base);
+                        g.lineTo(cx - 1, base - h);
+                        g.lineTo(cx + 4, base);
+                        g.closePath();
+                        g.fill();
+                        g.fillStyle = "#e9d6ff";
+                        g.beginPath();
+                        g.moveTo(cx + 1, base);
+                        g.lineTo(cx + 4, base - h * 0.65);
+                        g.lineTo(cx + 7, base);
+                        g.closePath();
+                        g.fill();
+                    });
+                }
+            }
+        },
+        {
+            speed: 0.5, top: 0.9,
+            draw: (g, W, H, hz, rng) => {
+                g.fillStyle = "#0f0723";
+                hillPath(g, W, hz - H * 0.02, hz + 2, [[3, H * 0.012, 0.3], [7, H * 0.006, 1.1]]);
+                g.fill();
+            }
+        }
+    ],
+
+    candy: [
+        {
+            live: (t, W, H, hz, time) => {
+                // Sol fofo e arco-íris.
+                drawGlow(t, "255,240,200", W * 0.8, H * 0.16, H * 0.16, 0.7);
+
+                const bands = ["255,90,120", "255,170,90", "255,235,110", "120,235,150", "100,190,255", "180,130,255"];
+                const cx = W * 0.5;
+                const cy = hz * 0.8;
+
+                t.lineWidth = 7;
+                bands.forEach((band, i) => {
+                    t.strokeStyle = `rgba(${band},.3)`;
+                    t.beginPath();
+                    t.arc(cx, cy, W * 0.62 - i * 7, Math.PI, SCENE_TAU);
+                    t.stroke();
+                });
+            }
+        },
+        {
+            live: (t, W, H, hz, time) => {
+                // Nuvens de algodão-doce à deriva.
+                for (let i = 0; i < 5; i++) {
+                    const speed = 0.006 + (i % 3) * 0.004;
+                    const x = ((i * W * 0.37 + time * speed) % (W + 240)) - 120;
+                    const y = H * (0.1 + ((i * 0.31) % 0.35));
+                    const s = 0.7 + (i % 3) * 0.25;
+
+                    drawSoftCloud(t, x, y + 2, s, "rgba(190,120,220,.25)");
+                    drawSoftCloud(t, x, y, s, "rgba(255,255,255,.62)");
+                }
+            }
+        },
+        {
+            speed: 0.1, top: 0.5,
+            draw: (g, W, H, hz) => {
+                g.fillStyle = "#c993ee";
+                hillPath(g, W, hz - H * 0.17, hz + 2, [[2, H * 0.04, 0.2], [4, H * 0.015, 2]]);
+                g.fill();
+            }
+        },
+        {
+            speed: 0.22, top: 0.55,
+            draw: (g, W, H, hz, rng) => {
+                const waves = [[3, H * 0.03, 1], [6, H * 0.01, 0]];
+                const baseY = hz - H * 0.09;
+
+                g.fillStyle = "#ff9fd2";
+                hillPath(g, W, baseY, hz + 2, waves);
+                g.fill();
+
+                const colors = ["#ffffff", "#ffe66d", "#7fe9ff", "#b8ff8a", "#c79bff"];
+
+                for (let i = 0; i < 46; i++) {
+                    const x = rng() * W;
+                    const y = hillY(W, baseY, waves, x) + 5 + rng() * H * 0.07;
+
+                    g.save();
+                    g.translate(x, y);
+                    g.rotate(rng() * Math.PI);
+                    g.fillStyle = colors[i % colors.length];
+                    g.fillRect(-3, -1, 6, 2.2);
+                    g.restore();
+                }
+            }
+        },
+        {
+            speed: 0.4, top: 0.55,
+            draw: (g, W, H, hz, rng) => {
+                const baseY = hz - H * 0.02;
+                const palette = [["#ff5fa8", "#ffd1e6"], ["#7a6bff", "#d6d0ff"], ["#35c9ff", "#d2f3ff"], ["#ffb347", "#fff0cf"]];
+                const count = 7;
+
+                for (let i = 0; i < count; i++) {
+                    const x = (i + 0.2 + rng() * 0.6) * (W / count);
+                    const type = Math.floor(rng() * 3);
+                    const [c1, c2] = palette[Math.floor(rng() * palette.length)];
+                    const height = H * (0.1 + rng() * 0.07);
+                    const size = 11 + rng() * 8;
+
+                    wrapped(W, x, 30, cx => {
+                        if (type === 0) drawLollipop(g, cx, baseY, height, size, c1, c2);
+                        else if (type === 1) drawCandyCane(g, cx, baseY, height, c1);
+                        else drawGumdrop(g, cx, baseY, size + 2, c1);
+                    });
+                }
+            }
+        },
+        {
+            live: (t, W, H, hz, time) => {
+                for (let i = 0; i < 12; i++) {
+                    const x = ((i * 0.618034 + 0.05) % 1) * W;
+                    const y = ((i * 0.381966 + 0.1) % 1) * hz * 0.85;
+                    const a = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(time / 450 + i * 2.1));
+                    drawSparkle(t, x, y, 3 + (i % 3) * 1.5, a, "#ffffff");
+                }
+            }
+        },
+        {
+            speed: 0.65, top: 0.92,
+            draw: (g, W, H, hz) => {
+                g.fillStyle = "#ffd3ed";
+                hillPath(g, W, hz - H * 0.006, hz + 2, [[6, H * 0.008, 0.4], [11, H * 0.004, 1.3]]);
+                g.fill();
+            }
+        }
+    ],
+
+    city: [
+        {
+            live: (t, W, H, hz, time) => {
+                drawTwinkles(t, W, H * 0.4, time, 14, "#dbe6ff");
+                drawMoon(t, W * 0.2, H * 0.18, Math.min(W, H) * 0.05, "170,195,255", "#f1f5ff", "rgba(150,165,205,.4)");
+
+                // Brilho das luzes da cidade no horizonte.
+                drawGlow(t, "255,190,110", W * 0.5, hz, W * 0.8, 0.22, H * 0.14);
+            }
+        },
+        {
+            speed: 0.1, top: 0.4,
+            draw: (g, W, H, hz) => {
+                getCityLayout(W, H, hz).far.forEach(b => drawBuilding(g, W, hz, b, "#1a2646", "#202d52", 0.08, "#ffd98a", "#9fdcff"));
+            }
+        },
+        {
+            // Nuvens finas passando.
+            live: (t, W, H, hz, time) => {
+                for (let i = 0; i < 3; i++) {
+                    const x = ((i * W * 0.5 + time * (0.007 + i * 0.003)) % (W + 300)) - 150;
+                    drawGlow(t, "160,180,255", x, H * (0.28 + i * 0.07), W * 0.35, 0.1, H * 0.025);
+                }
+            }
+        },
+        {
+            speed: 0.22, top: 0.3,
+            draw: (g, W, H, hz) => {
+                getCityLayout(W, H, hz).mid.forEach(b => drawBuilding(g, W, hz, b, "#131b38", "#1b2447", 0.4, "#ffd66b", "#8fe3ff"));
+            }
+        },
+        {
+            // Luzes de aviso piscando no topo dos prédios e um avião.
+            live: (t, W, H, hz, time, scroll) => {
+                const off = (scroll * 0.22) % W;
+
+                getCityLayout(W, H, hz).mid.forEach((b, index) => {
+                    if (!b.beacon) return;
+
+                    const blink = Math.max(0, Math.sin(time / 380 + index * 2));
+                    wrapped(W, b.x + b.w / 2 - off, 8, cx => {
+                        drawGlow(t, "255,60,60", cx, hz - b.h - 6, 9, 0.3 + blink * 0.7);
+                        t.fillStyle = "#ff8a8a";
+                        t.globalAlpha = 0.4 + blink * 0.6;
+                        t.beginPath();
+                        t.arc(cx, hz - b.h - 6, 1.5, 0, SCENE_TAU);
+                        t.fill();
+                        t.globalAlpha = 1;
+                    });
+                });
+
+                const p = (time % 15000) / 15000;
+                const px = W * (1.1 - p * 1.3);
+                const py = H * 0.1 + p * H * 0.04;
+
+                if (px > -10 && px < W + 10) {
+                    const on = Math.sin(time / 260) > 0;
+                    drawGlow(t, on ? "255,255,255" : "255,70,70", px, py, 5, on ? 0.9 : 0.6);
+                }
+            }
+        },
+        {
+            speed: 0.42, top: 0.5,
+            draw: (g, W, H, hz) => {
+                getCityLayout(W, H, hz).near.forEach(b => drawBuilding(g, W, hz, b, "#0b1024", "#131a36", 0.3, "#ffcf5e", "#8fe3ff"));
+            }
+        }
+    ],
+
+    volcano: [
+        {
+            live: (t, W, H, hz, time) => {
+                // Céu avermelhado pelo brilho da lava.
+                drawGlow(t, "255,110,55", W * 0.5, hz * 0.6, W * 0.95, 0.4 + Math.sin(time / 900) * 0.06, H * 0.42);
+            }
+        },
+        {
+            speed: 0.06, top: 0.25,
+            draw: (g, W, H, hz) => {
+                const v = volcanoParams(W, H, hz);
+
+                wrapped(W, W * 0.12, W * 0.32, cx => drawVolcano(g, cx, v.baseY, W * 0.6, H * 0.2, W * 0.08));
+                wrapped(W, v.cx, v.w / 2, cx => drawVolcano(g, cx, v.baseY, v.w, v.h, v.craterW));
+            }
+        },
+        {
+            // Fumaça e brasas saindo da cratera.
+            live: (t, W, H, hz, time, scroll) => {
+                const v = volcanoParams(W, H, hz);
+                const cx0 = (v.cx - (scroll * 0.06) % W + W) % W;
+
+                [cx0 - W, cx0, cx0 + W].forEach(cx => {
+                    if (cx < -80 || cx > W + 80) return;
+
+                    drawGlow(t, "255,120,50", cx, v.peakY, v.craterW * 1.4, 0.35 + Math.sin(time / 500) * 0.12, v.craterW * 0.8);
+
+                    for (let k = 0; k < 7; k++) {
+                        const phase = (time / 5200 + k / 7) % 1;
+                        const sx = cx + Math.sin(phase * 5 + k) * 10 + phase * 24;
+                        const sy = v.peakY - phase * H * 0.26;
+                        drawGlow(t, "70,45,52", sx, sy, 9 + phase * 26, (1 - phase) * 0.55);
+                    }
+
+                    for (let i = 0; i < 14; i++) {
+                        const phase = (time / 3000 + i * 0.137) % 1;
+                        const spread = (i % 2 ? 1 : -1) * phase * (18 + ((i * 13) % 38));
+                        const ex = cx + spread;
+                        const ey = v.peakY - Math.sin(phase * Math.PI) * H * (0.1 + (i % 3) * 0.05) + phase * phase * H * 0.1;
+                        drawGlow(t, "255,160,70", ex, ey, 5, (1 - phase) * 0.95);
+                    }
+                });
+            }
+        },
+        {
+            speed: 0.14, top: 0.55,
+            draw: (g, W, H, hz) => {
+                g.fillStyle = "#2b0f16";
+                hillPath(g, W, hz - H * 0.12, hz + 2, [[2, H * 0.025, 0.4], [5, H * 0.012, 1.4]]);
+                g.fill();
+            }
+        },
+        {
+            speed: 0.3, top: 0.6,
+            draw: (g, W, H, hz, rng) => {
+                // Rochas pontiagudas, emendadas nas bordas.
+                const n = Math.round(W / 16);
+                const step = W / n;
+                const ys = [];
+
+                for (let i = 0; i < n; i++) ys.push(hz - H * (0.03 + rng() * 0.075));
+
+                g.fillStyle = "#1c0a10";
+                g.beginPath();
+                g.moveTo(0, hz + 2);
+
+                for (let i = 0; i <= n; i++) {
+                    g.lineTo(i * step, ys[i % n]);
+
+                    if (i < n) g.lineTo(i * step + step / 2, ys[i % n] + H * 0.018);
+                }
+
+                g.lineTo(W, hz + 2);
+                g.closePath();
+                g.fill();
+
+                // Piso de lava brilhante.
+                g.fillStyle = "#ff5a26";
+                hillPath(g, W, hz - H * 0.02, hz + 2, [[4, H * 0.004, 0.5], [9, H * 0.002, 2]]);
+                g.fill();
+
+                g.fillStyle = "#ffb261";
+                hillPath(g, W, hz - H * 0.008, hz + 2, [[5, H * 0.003, 1.2], [8, H * 0.002, 0.2]]);
+                g.fill();
+            }
+        },
+        {
+            // Brasas subindo pela tela inteira.
+            live: (t, W, H, hz, time, scroll) => {
+                for (let i = 0; i < 12; i++) {
+                    const baseX = ((i * 0.618034 + 0.1) % 1) * W;
+                    const speed = 0.018 * (0.5 + (i % 4) * 0.25);
+                    const y = hz - ((time * speed + i * 53) % hz);
+                    const x = (((baseX - scroll * 0.3 + Math.sin(time / 800 + i) * 12) % W) + W) % W;
+                    const fade = Math.min(1, y / (hz * 0.25));
+
+                    drawGlow(t, "255,150,60", x, y, 4 + (i % 3), (0.35 + (i % 3) * 0.2) * fade);
+                }
+            }
+        },
+        {
+            speed: 0.55, top: 0.88,
+            draw: (g, W, H, hz, rng) => {
+                g.fillStyle = "#12060a";
+                const count = Math.ceil(W / 40);
+
+                for (let i = 0; i < count; i++) {
+                    const x = i * 40 + rng() * 40;
+                    const r = 8 + rng() * 11;
+
+                    wrapped(W, x, r, cx => {
+                        g.beginPath();
+                        g.moveTo(cx - r, hz + 2);
+                        g.lineTo(cx - r * 0.5, hz - r * 0.9);
+                        g.lineTo(cx + r * 0.3, hz - r * 1.1);
+                        g.lineTo(cx + r, hz + 2);
+                        g.closePath();
+                        g.fill();
+                    });
+                }
+            }
+        }
+    ]
+};
+
+function getSceneryTile(scenario, index, layer, W, H, horizon, pr) {
+    const key = `${scenario.id}|${index}|${W}|${H}|${horizon}|${pr}`;
+    let tile = sceneryTiles.get(key);
+
+    if (!tile) {
+        if (sceneryTiles.size > 60) sceneryTiles.clear();
+
+        const y0 = Math.floor(H * layer.top);
+        const tileHeight = Math.ceil(horizon + 2 - y0);
+        const tileCanvas = document.createElement("canvas");
+
+        tileCanvas.width = Math.ceil(W * pr);
+        tileCanvas.height = Math.ceil(tileHeight * pr);
+
+        const g = tileCanvas.getContext("2d");
+        g.scale(pr, pr);
+        g.translate(0, -y0);
+        layer.draw(g, W, H, horizon, makeRng(`${scenario.id}-${index}`));
+
+        tile = { canvas: tileCanvas, y0 };
+        sceneryTiles.set(key, tile);
+    }
+
+    return tile;
+}
+
+function renderScenery(t, scenario, W, H, horizon, time, scroll) {
+    const layers = SCENERY_DEFS[scenario.decoration] || SCENERY_DEFS.forest;
+    const transform = t.getTransform ? t.getTransform() : null;
+    const pr = Math.max(1, Math.round(transform ? transform.a : 1));
+
+    const sky = t.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, scenario.skyTop);
+    sky.addColorStop(1, scenario.skyBottom);
+    t.fillStyle = sky;
+    t.fillRect(0, 0, W, H);
+
+    // Em telas muito altas (menu) o cenário mantém proporções agradáveis
+    // e fica alinhado ao horizonte; o céu continua acima dele.
+    const S = Math.min(H, W * 1.45);
+    const sceneHorizon = S - 12;
+    const dy = Math.round((horizon - sceneHorizon) * pr) / pr;
+
+    t.save();
+    t.translate(0, dy);
+
+    layers.forEach((layer, index) => {
+        if (layer.live) {
+            layer.live(t, W, S, sceneHorizon, time, scroll);
+            return;
+        }
+
+        const tile = getSceneryTile(scenario, index, layer, W, S, sceneHorizon, pr);
+        const offset = (((scroll * layer.speed) % W) + W) % W;
+        const x1 = Math.round(-offset * pr) / pr;
+        const x2 = Math.round((W - offset) * pr) / pr;
+        const w = tile.canvas.width / pr;
+        const h = tile.canvas.height / pr;
+
+        t.drawImage(tile.canvas, x1, tile.y0, w, h);
+        t.drawImage(tile.canvas, x2, tile.y0, w, h);
+    });
+
+    t.restore();
 }
 
 function drawBackground() {
     const scenario = getCurrentScenario();
+    const horizon = GAME_H - 12;
 
-    // Monta o cache antes de pintar o céu, para não apagar nada.
-    const sceneryTile = getSceneryTile(scenario, () => {
-        if (scenario.decoration === "candy") drawCandyDecorations();
-        else if (scenario.decoration === "city") drawCityDecorations();
-        else if (scenario.decoration === "volcano") drawVolcanoDecorations();
-    });
-
-    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    gradient.addColorStop(0, scenario.skyTop);
-    gradient.addColorStop(1, scenario.skyBottom);
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    const drawDecorations = () => {
-        if (scenario.decoration === "space") {
-            drawSpaceDecorations();
-        } else if (scenario.decoration === "forest") {
-            drawForestDecorations();
-        } else if (scenario.decoration === "candy") {
-            drawCandyDecorations();
-        } else if (scenario.decoration === "city") {
-            drawCityDecorations();
-        } else if (scenario.decoration === "volcano") {
-            drawVolcanoDecorations();
-        }
-    };
-
-    const scrolling = state === "running" || state === "over";
-    const sceneryOffset = scrolling
-        ? (elapsed * 0.025) % canvas.width
-        : 0;
-
-    if (sceneryTile) {
-        ctx.drawImage(sceneryTile, -sceneryOffset, 0);
-        ctx.drawImage(sceneryTile, canvas.width - sceneryOffset, 0);
-    } else {
-        ctx.save();
-        ctx.translate(-sceneryOffset, 0);
-        drawDecorations();
-        ctx.translate(canvas.width, 0);
-        drawDecorations();
-        ctx.restore();
-    }
+    renderScenery(ctx, scenario, GAME_W, GAME_H, horizon, elapsed, elapsed * 0.025);
 
     ctx.fillStyle = scenario.ground;
-    ctx.fillRect(0, canvas.height - 12, canvas.width, 12);
+    ctx.fillRect(0, horizon, GAME_W, 12);
 
     ctx.fillStyle = scenario.groundLine;
-    ctx.fillRect(0, canvas.height - 12, canvas.width, 3);
-}
-
-function drawStars() {
-    for (let i = 0; i < 30; i++) {
-        const x = (i * 97 + 25) % canvas.width;
-        const y = (i * 67 + 18) % (canvas.height - 25);
-
-        ctx.globalAlpha = 0.35 + Math.sin(elapsed / 350 + i) * 0.2;
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(x, y, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    ctx.globalAlpha = 1;
-}
-
-function drawSpaceDecorations() {
-    drawStars();
-
-    const planetX = canvas.width * 0.78;
-    const planetY = canvas.height * 0.22;
-    const glow = ctx.createRadialGradient(planetX, planetY, 10, planetX, planetY, 62);
-    glow.addColorStop(0, "rgba(211,178,255,.3)");
-    glow.addColorStop(1, "rgba(142,91,218,0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(planetX, planetY, 62, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.save();
-    ctx.translate(planetX, planetY);
-    ctx.rotate(-0.25);
-    ctx.strokeStyle = "rgba(210,175,255,.7)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 37, 12, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const planet = ctx.createRadialGradient(-9, -10, 2, 0, 0, 25);
-    planet.addColorStop(0, "#fff6ff");
-    planet.addColorStop(1, "#ad88df");
-    ctx.fillStyle = planet;
-    ctx.beginPath();
-    ctx.arc(0, 0, 24, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "rgba(112,76,157,.35)";
-    ctx.beginPath();
-    ctx.arc(-8, -7, 6, 0, Math.PI * 2);
-    ctx.arc(10, 8, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-}
-
-function drawForestDecorations() {
-    const y = canvas.height - 12;
-
-    ctx.fillStyle = "#103c2e";
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.quadraticCurveTo(72, y - 40, 145, y - 13);
-    ctx.quadraticCurveTo(252, y - 55, canvas.width, y - 18);
-    ctx.lineTo(canvas.width, y);
-    ctx.closePath();
-    ctx.fill();
-
-    for (let i = 0; i < 6; i++) {
-        const x = i * 76 - 24;
-        const height = 82 + (i % 3) * 18;
-        const width = 68 + (i % 2) * 10;
-
-        const leaves = ctx.createLinearGradient(x, y - height, x + width, y);
-        leaves.addColorStop(0, i % 2 ? "#398958" : "#2e7d50");
-        leaves.addColorStop(1, i % 2 ? "#145335" : "#10472f");
-        ctx.fillStyle = leaves;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + width / 2, y - height);
-        ctx.lineTo(x + width, y);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = "#4b3522";
-        ctx.fillRect(x + width * 0.43, y - 31, 9, 31);
-
-        ctx.fillStyle = i % 2 ? "#54a968" : "#45975d";
-        ctx.beginPath();
-        ctx.moveTo(x + 9, y - 18);
-        ctx.lineTo(x + width / 2, y - height + 22);
-        ctx.lineTo(x + width - 8, y - 18);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = "rgba(194,255,161,.8)";
-        ctx.beginPath();
-        ctx.arc(x + width * 0.34, y - height * 0.64, 3, 0, Math.PI * 2);
-        ctx.arc(x + width * 0.68, y - height * 0.42, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    drawCloud(55, 100, 0.62);
-    drawCloud(250, 175, 0.52);
-
-    for (let i = 0; i < 7; i++) {
-        const x = (i * 59 + 28) % canvas.width;
-        const fy = 180 + ((i * 43) % 150) + Math.sin(elapsed / 500 + i) * 5;
-        ctx.fillStyle = "rgba(205,255,123,.75)";
-        ctx.shadowColor = "#baff78";
-        ctx.shadowBlur = 9;
-        ctx.beginPath();
-        ctx.arc(x, fy, 2, 0, Math.PI * 2);
-        ctx.fill();
-    }
-    ctx.shadowBlur = 0;
-}
-
-function drawCandyDecorations() {
-    drawCloud(55, 100, 0.8);
-    drawCloud(260, 170, 0.7);
-    drawCloud(145, 300, 0.55);
-
-    const hill = ctx.createLinearGradient(0, canvas.height - 118, 0, canvas.height - 12);
-    hill.addColorStop(0, "#ed8bc5");
-    hill.addColorStop(1, "#a54fc0");
-    ctx.fillStyle = hill;
-    ctx.beginPath();
-    ctx.moveTo(0, canvas.height - 12);
-    ctx.lineTo(0, canvas.height - 75);
-    ctx.quadraticCurveTo(90, canvas.height - 145, 175, canvas.height - 72);
-    ctx.quadraticCurveTo(270, canvas.height - 128, canvas.width, canvas.height - 65);
-    ctx.lineTo(canvas.width, canvas.height - 12);
-    ctx.closePath();
-    ctx.fill();
-
-    const drawLollipop = (x, y, color, scale) => {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(scale, scale);
-        ctx.strokeStyle = "#ffe7f5";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(0, 8);
-        ctx.lineTo(5, 37);
-        ctx.stroke();
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(0, 0, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#fff1fa";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(0, 0, 9, -0.8, 1.8);
-        ctx.stroke();
-        ctx.restore();
-    };
-
-    drawLollipop(36, canvas.height - 91, "#ff709d", 0.8);
-    drawLollipop(315, canvas.height - 100, "#ffc94f", 0.72);
-
-    ctx.fillStyle = "#ffefad";
-
-    for (let i = 0; i < 8; i++) {
-        const x = (i * 53 + 20) % canvas.width;
-        const y = (i * 71 + 40) % (canvas.height - 50);
-
-        ctx.beginPath();
-        ctx.arc(x, y, 3, 0, Math.PI * 2);
-        ctx.fill();
-    }
-}
-
-function drawCityDecorations() {
-    const baseY = canvas.height - 12;
-    const sunset = ctx.createRadialGradient(canvas.width * 0.74, 145, 6, canvas.width * 0.74, 145, 90);
-    sunset.addColorStop(0, "rgba(255,209,139,.8)");
-    sunset.addColorStop(1, "rgba(255,166,111,0)");
-    ctx.fillStyle = sunset;
-    ctx.beginPath();
-    ctx.arc(canvas.width * 0.74, 145, 90, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#ffd493";
-    ctx.beginPath();
-    ctx.arc(canvas.width * 0.74, 145, 22, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Silhuetas distantes dão profundidade antes dos prédios iluminados.
-    for (let i = 0; i < 9; i++) {
-        const x = i * 45 - 12;
-        const width = 34 + (i % 2) * 8;
-        const height = 42 + (i % 4) * 17;
-        ctx.fillStyle = "rgba(28,39,70,.62)";
-        ctx.fillRect(x, baseY - height, width, height);
-    }
-
-    for (let i = 0; i < 7; i++) {
-        const width = 35 + (i % 3) * 12;
-        const height = 65 + (i % 4) * 22;
-        const x = i * 55 - 8;
-
-        ctx.fillStyle = i % 2 === 0 ? "#18223d" : "#202c4d";
-        ctx.fillRect(x, baseY - height, width, height);
-
-        ctx.fillStyle = "#f5d68a";
-
-        for (let row = 0; row < 4; row++) {
-            for (let col = 0; col < 2; col++) {
-                ctx.globalAlpha = 0.4 + ((i + row + col) % 2) * 0.5;
-                ctx.fillRect(
-                    x + 8 + col * 15,
-                    baseY - height + 12 + row * 17,
-                    5,
-                    7
-                );
-            }
-        }
-    }
-
-    ctx.globalAlpha = 1;
-}
-
-function drawVolcanoDecorations() {
-    const baseY = canvas.height - 12;
-
-    const eruptionGlow = ctx.createRadialGradient(215, baseY - 145, 2, 215, baseY - 145, 95);
-    eruptionGlow.addColorStop(0, "rgba(255,121,47,.48)");
-    eruptionGlow.addColorStop(1, "rgba(255,73,34,0)");
-    ctx.fillStyle = eruptionGlow;
-    ctx.beginPath();
-    ctx.arc(215, baseY - 145, 95, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#39171c";
-    ctx.beginPath();
-    ctx.moveTo(0, baseY);
-    ctx.lineTo(70, baseY - 115);
-    ctx.lineTo(145, baseY);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#542026";
-    ctx.beginPath();
-    ctx.moveTo(110, baseY);
-    ctx.lineTo(215, baseY - 155);
-    ctx.lineTo(320, baseY);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#ff7b38";
-    ctx.beginPath();
-    ctx.arc(215, baseY - 145, 9, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = "#ff653b";
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(215, baseY - 136);
-    ctx.lineTo(206, baseY - 100);
-    ctx.lineTo(218, baseY - 78);
-    ctx.moveTo(121, baseY - 42);
-    ctx.lineTo(135, baseY - 62);
-    ctx.lineTo(130, baseY - 78);
-    ctx.stroke();
-
-    ctx.fillStyle = "rgba(66,48,55,.72)";
-    ctx.beginPath();
-    ctx.arc(199, baseY - 190, 15, 0, Math.PI * 2);
-    ctx.arc(217, baseY - 205, 20, 0, Math.PI * 2);
-    ctx.arc(237, baseY - 190, 14, 0, Math.PI * 2);
-    ctx.fill();
-
-    for (let i = 0; i < 12; i++) {
-        const x = (i * 47 + 20) % canvas.width;
-        const y = (i * 61 + 30) % (canvas.height - 65);
-
-        ctx.globalAlpha = 0.5;
-        ctx.fillStyle = "#ffb15c";
-        ctx.beginPath();
-        ctx.arc(x, y, 2, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    ctx.globalAlpha = 1;
-}
-
-function drawCloud(x, y, scale) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-
-    ctx.fillStyle = "rgba(255,255,255,.35)";
-    ctx.beginPath();
-    ctx.arc(-15, 0, 12, 0, Math.PI * 2);
-    ctx.arc(0, -8, 16, 0, Math.PI * 2);
-    ctx.arc(16, 0, 12, 0, Math.PI * 2);
-    ctx.rect(-15, -2, 31, 14);
-    ctx.fill();
-
-    ctx.restore();
+    ctx.fillRect(0, horizon, GAME_W, 3);
 }
 
 function drawPipe(pipe) {
         const scenario = getCurrentScenario();
     const bottomY = pipe.bottom;
-    const bottomHeight = canvas.height - bottomY;
+    const bottomHeight = GAME_H - bottomY;
 
     ctx.fillStyle = scenario.pipe;
     ctx.strokeStyle = scenario.pipeLight;
@@ -2644,262 +3366,25 @@ let menuFlightTime = 0;
 let menuFlightLastTime = null;
 let menuFlightOffset = 0;
 
-function drawMenuCloud(target, x, y, scale, color = "rgba(255,255,255,.42)") {
-    target.save();
-    target.translate(x, y);
-    target.scale(scale, scale);
-    target.fillStyle = color;
-    target.beginPath();
-    target.arc(-22, 3, 16, 0, Math.PI * 2);
-    target.arc(-3, -8, 22, 0, Math.PI * 2);
-    target.arc(20, 1, 17, 0, Math.PI * 2);
-    target.rect(-25, -3, 48, 21);
-    target.fill();
-    target.restore();
-}
-
 function drawMenuLobbyBackground(target, width, height, scenario, time, offset) {
-    const sky = target.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, scenario.skyTop);
-    sky.addColorStop(1, scenario.skyBottom);
-    target.fillStyle = sky;
-    target.fillRect(0, 0, width, height);
-
     const horizon = height * 0.82;
-    const drift = offset;
 
-    if (scenario.decoration === "forest") {
-        const sun = target.createRadialGradient(width * .72, height * .3, 2, width * .72, height * .3, height * .45);
-        sun.addColorStop(0, "rgba(157,255,183,.22)");
-        sun.addColorStop(1, "rgba(86,213,147,0)");
-        target.fillStyle = sun;
-        target.fillRect(0, 0, width, height);
+    renderScenery(target, scenario, width, height, horizon, time, offset);
 
-        for (let layer = 0; layer < 2; layer++) {
-            const spacing = Math.max(72, height * (layer ? .2 : .25));
-            const count = Math.ceil(width / spacing) + 7;
-            const baseY = horizon + layer * height * .035;
-            const speed = layer ? .9 : .48;
-            const phase = (offset * speed) % (spacing * 3);
-            for (let i = 0; i < count; i++) {
-                const x = i * spacing - phase - spacing * 2;
-                const treeH = height * (.15 + ((i * 37 + layer * 19) % 7) * .018);
-                const treeW = spacing * .82;
-                const green = layer ? ["#145239", "#1a6945", "#1c754b"][i % 3] : ["#103d31", "#15513a", "#19583d"][i % 3];
-                target.fillStyle = green;
-                target.beginPath();
-                target.moveTo(x, baseY);
-                target.lineTo(x + treeW / 2, baseY - treeH);
-                target.lineTo(x + treeW, baseY);
-                target.closePath();
-                target.fill();
+    // Chão do menu, escurecendo para dar leitura aos botões.
+    target.fillStyle = scenario.ground;
+    target.fillRect(0, horizon, width, height - horizon);
 
-                if (layer) {
-                    target.fillStyle = "#4b3522";
-                    target.fillRect(x + treeW * .46, baseY - height * .035, treeW * .08, height * .04);
-                    target.fillStyle = "rgba(183,255,150,.55)";
-                    target.beginPath();
-                    target.arc(x + treeW * .35, baseY - treeH * .58, Math.max(1.5, height * .003), 0, Math.PI * 2);
-                    target.fill();
-                }
-            }
-        }
-
-        for (let i = 0; i < 7; i++) {
-            const x = ((i * width / 6 - offset * .24) % width + width) % width;
-            const y = height * (.17 + (i % 3) * .09);
-            const size = .42 + (i % 2) * .12;
-            drawMenuCloud(target, x, y, size, "rgba(226,255,238,.28)");
-            if (x < 90) drawMenuCloud(target, x + width, y, size, "rgba(226,255,238,.28)");
-            if (x > width - 90) drawMenuCloud(target, x - width, y, size, "rgba(226,255,238,.28)");
-        }
-
-        for (let i = 0; i < 20; i++) {
-            const x = (i * 193 + 47) % width;
-            const y = height * (.32 + ((i * 29) % 40) / 100) + Math.sin(time / 800 + i) * 5;
-            target.fillStyle = "rgba(212,255,128,.8)";
-            target.shadowColor = "#baff78";
-            target.shadowBlur = 10;
-            target.beginPath();
-            target.arc(x, y, Math.max(1.5, height * .002), 0, Math.PI * 2);
-            target.fill();
-        }
-        target.shadowBlur = 0;
-    } else if (scenario.decoration === "space") {
-        for (let i = 0; i < 100; i++) {
-            const x = ((i * 193 + 29 - drift * .58) % width + width) % width;
-            const y = ((i * 137 + 17) % Math.max(height * .9, 1));
-            const radius = i % 9 === 0 ? 2.3 : 1.2;
-            target.globalAlpha = .35 + (Math.sin(time / 900 + i) + 1) * .28;
-            target.fillStyle = i % 8 === 0 ? "#d8bdff" : "#ffffff";
-            target.beginPath();
-            target.arc(x, y, radius, 0, Math.PI * 2);
-            target.fill();
-        }
-        target.globalAlpha = 1;
-
-        const px = width * .72 + Math.sin(time / 9000) * width * .012;
-        const py = height * .24;
-        const glow = target.createRadialGradient(px, py, 4, px, py, height * .22);
-        glow.addColorStop(0, "rgba(201,166,255,.34)");
-        glow.addColorStop(1, "rgba(118,70,190,0)");
-        target.fillStyle = glow;
-        target.fillRect(px - height * .22, py - height * .22, height * .44, height * .44);
-        target.save();
-        target.translate(px, py);
-        target.rotate(-.24);
-        target.strokeStyle = "rgba(220,194,255,.72)";
-        target.lineWidth = Math.max(2, height * .006);
-        target.beginPath();
-        target.ellipse(0, 0, height * .085, height * .028, 0, 0, Math.PI * 2);
-        target.stroke();
-        const moon = target.createRadialGradient(-height * .025, -height * .035, 1, 0, 0, height * .06);
-        moon.addColorStop(0, "#fff7ff");
-        moon.addColorStop(1, "#aa83d8");
-        target.fillStyle = moon;
-        target.beginPath();
-        target.arc(0, 0, height * .06, 0, Math.PI * 2);
-        target.fill();
-        target.restore();
-    } else if (scenario.decoration === "candy") {
-        for (let i = 0; i < 8; i++) {
-            const x = ((i * width / 8 - offset * .48) % width + width) % width;
-            const y = height * (.13 + (i % 3) * .12);
-            const size = .58 + (i % 2) * .12;
-            drawMenuCloud(target, x, y, size, "rgba(255,255,255,.62)");
-            if (x < 110) drawMenuCloud(target, x + width, y, size, "rgba(255,255,255,.62)");
-            if (x > width - 110) drawMenuCloud(target, x - width, y, size, "rgba(255,255,255,.62)");
-        }
-        const hill = target.createLinearGradient(0, horizon - height * .12, 0, height);
-        hill.addColorStop(0, "#f18bc7");
-        hill.addColorStop(1, "#8848b1");
-        target.fillStyle = hill;
-        target.beginPath();
-        target.moveTo(0, horizon);
-        target.quadraticCurveTo(width * .16, horizon - height * .16, width * .34, horizon - height * .02);
-        target.quadraticCurveTo(width * .65, horizon - height * .2, width, horizon - height * .04);
-        target.lineTo(width, height);
-        target.lineTo(0, height);
-        target.closePath();
-        target.fill();
-
-        const candySpacing = Math.max(150, height * .2);
-        const candyPhase = (offset * .62) % (candySpacing * 3);
-        for (let i = 0; i < Math.ceil(width / candySpacing) + 7; i++) {
-            const x = i * candySpacing - candyPhase - candySpacing * 2;
-            const y = horizon - height * (.08 + (i % 3) * .035);
-            const r = height * (.02 + (i % 3) * .003);
-            target.strokeStyle = "#fff0f8";
-            target.lineWidth = Math.max(3, height * .009);
-            target.beginPath();
-            target.moveTo(x, y + r * .45);
-            target.lineTo(x + r * .12, y + r * 2.3);
-            target.stroke();
-            target.fillStyle = ["#ff669e", "#ffc84c", "#8ce5df"][i % 3];
-            target.beginPath();
-            target.arc(x, y, r, 0, Math.PI * 2);
-            target.fill();
-            target.strokeStyle = "rgba(255,255,255,.8)";
-            target.lineWidth = Math.max(2, height * .005);
-            target.beginPath();
-            target.arc(x, y, r * .56, -.8, 1.8);
-            target.stroke();
-        }
-        target.fillStyle = "rgba(255,250,197,.85)";
-        for (let i = 0; i < 34; i++) {
-            const x = (i * 173 + 22) % width;
-            const y = (i * 109 + 34) % (height * .78);
-            target.beginPath();
-            target.arc(x, y, i % 4 === 0 ? 2.2 : 1.2, 0, Math.PI * 2);
-            target.fill();
-        }
-    } else if (scenario.decoration === "city") {
-        const sunX = width * .73;
-        const sunY = height * .25;
-        const glow = target.createRadialGradient(sunX, sunY, 2, sunX, sunY, height * .23);
-        glow.addColorStop(0, "rgba(255,214,151,.65)");
-        glow.addColorStop(1, "rgba(255,144,115,0)");
-        target.fillStyle = glow;
-        target.fillRect(sunX - height * .23, sunY - height * .23, height * .46, height * .46);
-        target.fillStyle = "#ffe0a2";
-        target.beginPath();
-        target.arc(sunX, sunY, height * .04, 0, Math.PI * 2);
-        target.fill();
-
-        for (let layer = 0; layer < 2; layer++) {
-            const spacing = Math.max(62, height * (layer ? .12 : .16));
-            const patternLength = layer ? 4 : 4;
-            const phase = (offset * (layer ? 1 : .55)) % (spacing * patternLength);
-            const count = Math.ceil(width / spacing) + patternLength + 4;
-            for (let i = 0; i < count; i++) {
-                const x = i * spacing - phase - spacing * 2;
-                const buildingW = spacing * (.68 + (i % 2) * .08);
-                const buildingH = height * ((layer ? .14 : .09) + (i % 4) * .017);
-                const base = horizon + layer * height * .025;
-                target.fillStyle = layer ? (i % 2 ? "#202946" : "#273456") : "rgba(36,49,79,.7)";
-                target.fillRect(x, base - buildingH, buildingW, buildingH);
-                if (layer) {
-                    const rows = Math.floor(buildingH / Math.max(14, height * .027));
-                    const cols = Math.floor(buildingW / Math.max(14, height * .025));
-                    for (let row = 0; row < rows; row++) {
-                        for (let col = 0; col < cols; col++) {
-                            target.globalAlpha = .42 + ((i + row + col) % 3) * .18;
-                            target.fillStyle = (i + row + col) % 4 === 0 ? "#9de4ff" : "#ffd77c";
-                            target.fillRect(x + 8 + col * 15, base - buildingH + 10 + row * 16, 5, 7);
-                        }
-                    }
-                    target.globalAlpha = 1;
-                }
-            }
-        }
-    } else if (scenario.decoration === "volcano") {
-        const glow = target.createRadialGradient(width * .55, horizon - height * .22, 2, width * .55, horizon - height * .22, height * .38);
-        glow.addColorStop(0, "rgba(255,116,46,.42)");
-        glow.addColorStop(1, "rgba(255,57,37,0)");
-        target.fillStyle = glow;
-        target.fillRect(0, 0, width, height);
-
-        for (let i = 0; i < 4; i++) {
-            const x = width * (i * .34 - .12) + Math.sin(time / 4200 + i) * height * .02;
-            const peakY = horizon - height * (.13 + (i % 2) * .09);
-            target.fillStyle = i % 2 ? "#401c27" : "#55202a";
-            target.beginPath();
-            target.moveTo(x - width * .16, height);
-            target.lineTo(x, peakY);
-            target.lineTo(x + width * .2, height);
-            target.closePath();
-            target.fill();
-        }
-
-        target.fillStyle = "rgba(76,57,64,.7)";
-        for (let i = 0; i < 9; i++) {
-            const x = width * .55 + Math.sin(i * 1.7) * height * .055;
-            const y = horizon - height * (.23 + i * .035) + Math.sin(time / 1300 + i) * height * .018;
-            const r = height * (.025 + (i % 3) * .006);
-            target.beginPath();
-            target.arc(x, y, r, 0, Math.PI * 2);
-            target.fill();
-        }
-
-        for (let i = 0; i < 34; i++) {
-            const x = ((i * 181 + 29 - drift * .58) % width + width) % width;
-            const y = (i * 127 + time * (.012 + (i % 3) * .004)) % (height * .78);
-            target.fillStyle = i % 3 ? "#ff8b49" : "#ffd166";
-            target.shadowColor = "#ff6b32";
-            target.shadowBlur = 9;
-            target.beginPath();
-            target.arc(x, height - y, i % 5 === 0 ? 2.3 : 1.3, 0, Math.PI * 2);
-            target.fill();
-        }
-        target.shadowBlur = 0;
-    }
-
-    const shade = target.createLinearGradient(0, 0, 0, height);
-    shade.addColorStop(0, "rgba(8,5,18,.12)");
-    shade.addColorStop(.65, "rgba(8,5,18,0)");
-    shade.addColorStop(1, "rgba(8,5,18,.22)");
+    const shade = target.createLinearGradient(0, horizon, 0, height);
+    shade.addColorStop(0, "rgba(0,0,0,0)");
+    shade.addColorStop(1, "rgba(0,0,0,.35)");
     target.fillStyle = shade;
-    target.fillRect(0, 0, width, height);
+    target.fillRect(0, horizon, width, height - horizon);
+
+    target.fillStyle = scenario.groundLine;
+    target.globalAlpha = 0.55;
+    target.fillRect(0, horizon, width, 2);
+    target.globalAlpha = 1;
 }
 
 function animateMenuFlight(timestamp) {
@@ -2946,7 +3431,7 @@ function animateMenuFlight(timestamp) {
 }
 
 function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, GAME_W, GAME_H);
     drawBackground();
 
     for (const pipe of pipes) {
@@ -2965,10 +3450,16 @@ function gameLoop(timestamp) {
 
     if (lastTime === 0) lastTime = timestamp;
 
-    const delta = Math.min(timestamp - lastTime, 32);
+    const frameTime = Math.min(timestamp - lastTime, PHYSICS_STEP * MAX_STEPS_PER_FRAME);
     lastTime = timestamp;
 
-    update(delta);
+    physicsAccumulator += frameTime;
+
+    while (physicsAccumulator >= PHYSICS_STEP && state === "running") {
+        update(PHYSICS_STEP);
+        physicsAccumulator -= PHYSICS_STEP;
+    }
+
     draw();
 
     if (state === "running") {
@@ -3072,7 +3563,7 @@ function drawDeathFrame(death) {
         );
     }
 
-    ctx.clearRect(-20, -20, canvas.width + 40, canvas.height + 40);
+    ctx.clearRect(-20, -20, GAME_W + 40, GAME_H + 40);
     drawBackground();
 
     for (const pipe of pipes) {
@@ -3086,7 +3577,7 @@ function drawDeathFrame(death) {
     // Flash branco rápido no impacto.
     if (death.time < DEATH_FLASH_TIME) {
         ctx.fillStyle = `rgba(255, 255, 255, ${0.6 * (1 - death.time / DEATH_FLASH_TIME)})`;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, GAME_W, GAME_H);
     }
 }
 
