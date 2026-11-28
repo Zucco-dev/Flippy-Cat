@@ -1172,3 +1172,133 @@ footer {
         animation: none;
     }
 }
+
+/* A prévia abre logo abaixo da skin clicada, ocupando a linha inteira */
+.skin-selector > .skin-preview-panel {
+    grid-column: 1 / -1;
+    margin: 4px 0;
+}
+
+/* ---------- Tela de fim de jogo ---------- */
+#gameCanvas.dimmed {
+    filter: brightness(.5) saturate(.8);
+    transition: filter .35s ease;
+}
+
+.game-message.game-over {
+    padding: 22px 20px 18px;
+    border: 1px solid #b07dff;
+    background: linear-gradient(180deg, #2b1948f5, #150c24f7);
+    box-shadow: 0 0 0 1px #ffffff12 inset, 0 14px 48px #000000a0, 0 0 40px #8b5cf655;
+    animation: overPop .45s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+
+@keyframes overPop {
+    from { opacity: 0; transform: translate(-50%, -46%) scale(.86); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.game-message.game-over .over-emoji {
+    font-size: 40px;
+    line-height: 1;
+    margin-bottom: 6px;
+}
+
+.game-message.game-over h2 {
+    font-size: 22px;
+    letter-spacing: .5px;
+    margin-bottom: 12px;
+}
+
+.over-score {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.over-label {
+    color: #bda4e6;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 3px;
+}
+
+.over-score strong {
+    color: #fff;
+    font-size: 58px;
+    line-height: 1.05;
+    text-shadow: 0 4px 22px #b07dff99;
+}
+
+.over-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.over-stat {
+    padding: 9px 6px;
+    border: 1px solid #5a3d84;
+    border-radius: 13px;
+    background: #0f0a1ccc;
+}
+
+.over-stat small {
+    display: block;
+    color: #a98fd1;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    margin-bottom: 3px;
+}
+
+.over-stat b {
+    color: #ffe6a8;
+    font-size: 17px;
+}
+
+.over-reward {
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    border: 1px solid #ff7aa0;
+    border-radius: 11px;
+    color: #ffd6e2;
+    font-size: 12px;
+    font-weight: 800;
+    background: #ff3d6e22;
+}
+
+.game-message.game-over .over-tip {
+    color: #c9b6e6;
+    font-size: 12.5px;
+    margin-bottom: 16px;
+}
+
+.over-menu-button {
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid #6b4a99;
+    border-radius: 14px;
+    color: #e4d3ff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: .5px;
+    background: #ffffff0d;
+    cursor: pointer;
+    transition: background .2s, transform .2s;
+}
+
+.over-menu-button:hover {
+    background: #ffffff1c;
+    transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .game-message.game-over {
+        animation: none;
+    }
+}

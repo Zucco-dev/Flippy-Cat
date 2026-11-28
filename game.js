@@ -394,6 +394,62 @@ const SKINS = [
         body: "#ffd447", dark: "#8a5b12", white: "#fff8d9",
         stripe: "#dca92e", eye: "#34306e", nose: "#8a5b12",
         cheek: "#ffb0a6"
+    },
+
+    // Skins compradas com moedas (campo "price").
+    {
+        id: "snow", name: "Siamês", emoji: "🐈", points: 0, price: 80,
+        body: "#f3e2c0", dark: "#5a3b2b", white: "#fff8ea",
+        stripe: "#c9a273", eye: "#2f7bd8", nose: "#8a5547",
+        cheek: "#ffb7a6"
+    },
+    {
+        id: "shadow", name: "Sombra", emoji: "🖤", points: 0, price: 100,
+        body: "#3a3a4a", dark: "#14141c", white: "#8f8fa6",
+        stripe: "#25252f", eye: "#ffd84d", nose: "#e58aa0",
+        cheek: "#7a5a8f"
+    },
+    {
+        id: "chocolate", name: "Chocolate", emoji: "🍫", points: 0, price: 120,
+        body: "#8a5a3c", dark: "#4a2a18", white: "#f3dcc4",
+        stripe: "#6d4128", eye: "#1f4f2a", nose: "#3a1f12",
+        cheek: "#e9a38a"
+    },
+    {
+        id: "sky", name: "Azulzinho", emoji: "💙", points: 0, price: 150,
+        body: "#6cb8ff", dark: "#1f4e8c", white: "#eaf6ff",
+        stripe: "#4a97e6", eye: "#123a7a", nose: "#1f4e8c",
+        cheek: "#ffb3c7"
+    },
+    {
+        id: "mint", name: "Menta", emoji: "🍃", points: 0, price: 200,
+        body: "#7fe3b5", dark: "#2c7a5a", white: "#f0fff8",
+        stripe: "#55c999", eye: "#1d4f6e", nose: "#2c7a5a",
+        cheek: "#ffb7b0"
+    },
+    {
+        id: "cotton", name: "Algodão-doce", emoji: "🍬", points: 0, price: 250,
+        body: "#ff9ccf", dark: "#a63d78", white: "#fff0f8",
+        stripe: "#ec6fb0", eye: "#5a2a8c", nose: "#a63d78",
+        cheek: "#ffd0e8"
+    },
+    {
+        id: "ninja", name: "Ninja", emoji: "🥷", points: 0, price: 350,
+        body: "#2b2f45", dark: "#0f1220", white: "#e7e9f5",
+        stripe: "#4a5070", eye: "#ff4d6d", nose: "#ff4d6d",
+        cheek: "#5a5f86"
+    },
+    {
+        id: "galaxy", name: "Galáxia", emoji: "🌌", points: 0, price: 500,
+        body: "#5b3fb8", dark: "#1d1250", white: "#e6dcff",
+        stripe: "#8d6bff", eye: "#7ff0ff", nose: "#ff8de0",
+        cheek: "#ff8de0"
+    },
+    {
+        id: "neon", name: "Neon", emoji: "⚡", points: 0, price: 750,
+        body: "#19e6c8", dark: "#0a5c66", white: "#eafffb",
+        stripe: "#0fb39c", eye: "#ff2d95", nose: "#ff2d95",
+        cheek: "#ff7ac0"
     }
 ];
 
@@ -420,7 +476,7 @@ const SCENARIOS = [
         id: "space",
         name: "Espaço",
         emoji: "🌌",
-        price: 100,
+        price: 200,
         description: "Viaje pelo espaço em meio às estrelas.",
         skyTop: "#281747",
         skyBottom: "#080b20",
@@ -434,7 +490,7 @@ const SCENARIOS = [
         id: "candy",
         name: "Mundo Doce",
         emoji: "🍬",
-        price: 200,
+        price: 400,
         description: "Um mundo colorido feito de doces e diversão.",
         skyTop: "#ffb4d9",
         skyBottom: "#9d69d0",
@@ -448,7 +504,7 @@ const SCENARIOS = [
         id: "city",
         name: "Cidade",
         emoji: "🌆",
-        price: 300,
+        price: 600,
         description: "Sobrevoe uma cidade iluminada.",
         skyTop: "#344b79",
         skyBottom: "#11172e",
@@ -462,7 +518,7 @@ const SCENARIOS = [
         id: "volcano",
         name: "Vulcão",
         emoji: "🌋",
-        price: 500,
+        price: 1000,
         description: "Uma aventura em terras vulcânicas.",
         skyTop: "#762b28",
         skyBottom: "#210d16",
@@ -551,6 +607,7 @@ const player = {
     selectedSkin: "classic",
     selectedScenario: "forest",
     unlockedScenarios: ["forest"],
+    unlockedSkins: [],
 
     matches: 0,
     restarts: 0,
@@ -589,6 +646,7 @@ let pipeTimer = 0;
 let pipesUntilSpecial = 0;
 let toastTimer = null;
 let recordBeatenThisMatch = false;
+let matchCoins = 0;
 let gameOverTime = 0;
 const RESTART_DELAY = 700;
 
@@ -688,6 +746,12 @@ function loadPlayer() {
             player.bestSurvival = validNumber(data.bestSurvival);
             player.newSkinEquipped = data.newSkinEquipped === true;
 
+            player.unlockedSkins = Array.isArray(data.unlockedSkins)
+                ? [...new Set(data.unlockedSkins.filter(id =>
+                    SKINS.some(s => s.id === id && s.price)
+                ))]
+                : [];
+
             player.skinsUsed = Array.isArray(data.skinsUsed)
                 ? [...new Set(data.skinsUsed.filter(id =>
                     SKINS.some(s => s.id === id)
@@ -700,7 +764,7 @@ function loadPlayer() {
 
     const selectedSkin = SKINS.find(s => s.id === player.selectedSkin);
 
-    if (!selectedSkin || player.record < selectedSkin.points) {
+    if (!selectedSkin || !isSkinUnlocked(selectedSkin)) {
         player.selectedSkin = "classic";
     }
 
@@ -732,8 +796,15 @@ function savePlayer() {
     }
 }
 
+// Skins comuns se desbloqueiam com recorde; skins com "price" são compradas com moedas.
+function isSkinUnlocked(skin) {
+    return skin.price
+        ? player.unlockedSkins.includes(skin.id)
+        : player.record >= skin.points;
+}
+
 function unlockedSkinCount() {
-    return SKINS.filter(skin => player.record >= skin.points).length;
+    return SKINS.filter(isSkinUnlocked).length;
 }
 
 function updateProgress() {
@@ -787,6 +858,9 @@ function updateCoinsDisplay() {
 
 function earnCoin(amount = 1) {
     player.coins += amount;
+
+    if (state === "running") matchCoins += amount;
+
     trackDailyMissionProgress("coins", amount);
 
     // Durante a partida o progresso é salvo no fim (ou ao sair do jogo).
@@ -1104,11 +1178,41 @@ function closeSkins() {
 skinsButton.addEventListener("click", openSkins);
 closeSkinsButton.addEventListener("click", closeSkins);
 
+// A prévia fica logo abaixo da linha da skin clicada; só uma fica aberta.
+function placeSkinPreview(buttons) {
+    if (!previewSkinId || skinPreview.hidden) return;
+
+    const index = SKINS.findIndex(skin => skin.id === previewSkinId);
+    const columns = Math.max(1, getComputedStyle(skinSelector).gridTemplateColumns.split(" ").length);
+    const rowEnd = Math.min(buttons.length - 1, (Math.floor(index / columns) + 1) * columns - 1);
+
+    skinSelector.insertBefore(skinPreview, buttons[rowEnd].nextSibling);
+}
+
+function toggleSkinPreview(skinId) {
+    if (previewSkinId === skinId && !skinPreview.hidden) {
+        previewSkinId = null;
+        skinPreview.hidden = true;
+        renderSkins();
+        return;
+    }
+
+    showSkinPreview(skinId);
+    skinPreview.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
 function renderSkins() {
+    // Tira a prévia da lista antes de reconstruí-la (innerHTML apagaria o elemento).
+    if (skinPreview.parentElement === skinSelector) {
+        skinSelector.removeChild(skinPreview);
+    }
+
     skinSelector.innerHTML = "";
 
+    const buttons = [];
+
     SKINS.forEach(skin => {
-        const unlocked = player.record >= skin.points;
+        const unlocked = isSkinUnlocked(skin);
         const selected = player.selectedSkin === skin.id;
 
         const button = document.createElement("button");
@@ -1117,10 +1221,11 @@ function renderSkins() {
 
         if (selected) button.classList.add("selected");
         if (!unlocked) button.classList.add("locked");
+        if (previewSkinId === skin.id && !skinPreview.hidden) button.classList.add("active");
 
         const emoji = document.createElement("span");
         emoji.className = "skin-emoji";
-        emoji.textContent = unlocked ? skin.emoji : "🔒";
+        emoji.textContent = unlocked || skin.price ? skin.emoji : "🔒";
 
         const name = document.createElement("span");
         name.className = "skin-name";
@@ -1130,13 +1235,16 @@ function renderSkins() {
         status.className = "skin-status";
 
         status.textContent = !unlocked
-            ? `${skin.points} pontos`
+            ? (skin.price ? `🪙 ${skin.price} moedas` : `${skin.points} pontos`)
             : selected ? "✓ Equipada" : "Disponível";
 
         button.append(emoji, name, status);
-        button.addEventListener("click", () => showSkinPreview(skin.id));
+        button.addEventListener("click", () => toggleSkinPreview(skin.id));
         skinSelector.appendChild(button);
+        buttons.push(button);
     });
+
+    placeSkinPreview(buttons);
 }
 
 // ========================================
@@ -1149,7 +1257,7 @@ function showSkinPreview(skinId) {
 
     previewSkinId = skinId;
 
-    const unlocked = player.record >= skin.points;
+    const unlocked = isSkinUnlocked(skin);
     const selected = player.selectedSkin === skin.id;
 
     skinPreview.hidden = false;
@@ -1177,7 +1285,15 @@ function showSkinPreview(skinId) {
 
     drawCatCharacter(previewCtx, 120, 91, skin, 1.05, -0.08);
 
-    if (!unlocked) {
+    if (!unlocked && skin.price) {
+        const missing = skin.price - player.coins;
+
+        previewDescription.textContent = missing > 0
+            ? `Skin à venda por ${skin.price} moedas. Faltam ${missing} moeda(s).`
+            : `Skin à venda por ${skin.price} moedas. Você tem moedas suficientes!`;
+        equipSkinButton.textContent = `COMPRAR 🪙 ${skin.price}`;
+        equipSkinButton.disabled = missing > 0;
+    } else if (!unlocked) {
         previewDescription.textContent =
             `Essa skin está bloqueada. Faltam ${skin.points - player.record} ponto(s) para desbloquear.`;
         equipSkinButton.textContent = "SKIN BLOQUEADA";
@@ -1192,7 +1308,9 @@ function showSkinPreview(skinId) {
         equipSkinButton.disabled = true;
     } else {
         previewDescription.textContent =
-            `Skin disponível! Desbloqueada com ${skin.points} pontos.`;
+            skin.price
+                ? "Skin comprada! Toque para equipar."
+                : `Skin disponível! Desbloqueada com ${skin.points} pontos.`;
         equipSkinButton.textContent = "EQUIPAR";
         equipSkinButton.disabled = false;
     }
@@ -1204,7 +1322,22 @@ equipSkinButton.addEventListener("click", () => {
     if (!previewSkinId) return;
 
     const skin = SKINS.find(item => item.id === previewSkinId);
-    if (!skin || player.record < skin.points) return;
+    if (!skin) return;
+
+    // Compra de skin com moedas.
+    if (skin.price && !isSkinUnlocked(skin)) {
+        if (player.coins < skin.price) {
+            showToast(`Você precisa de mais ${skin.price - player.coins} moedas! 🪙`);
+            return;
+        }
+
+        player.coins -= skin.price;
+        player.unlockedSkins.push(skin.id);
+        updateCoinsDisplay();
+        showToast(`${skin.name} comprada! 🎉`);
+    } else if (!isSkinUnlocked(skin)) {
+        return;
+    }
 
     if (player.selectedSkin === skin.id && skin.id !== "classic") {
         player.selectedSkin = "classic";
@@ -1604,8 +1737,108 @@ function showToast(message) {
     }, 2500);
 }
 
+function setGameOverLook(on) {
+    gameMessage.classList.toggle("game-over", on);
+    canvas.classList.toggle("dimmed", on);
+}
+
+function hideGameMessage() {
+    gameMessage.hidden = true;
+    setGameOverLook(false);
+}
+
+// Conta de 0 até o valor final (sem animação se o aparelho pede menos movimento).
+function animateCount(element, target, prefix = "") {
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reduced || target <= 0) {
+        element.textContent = prefix + target;
+        return;
+    }
+
+    const duration = Math.min(900, 250 + target * 40);
+    const start = performance.now();
+
+    function step(now) {
+        const progress = Math.min(1, (now - start) / duration);
+        element.textContent = prefix + Math.round(target * (1 - Math.pow(1 - progress, 3)));
+
+        if (progress < 1 && element.isConnected) requestAnimationFrame(step);
+    }
+
+    requestAnimationFrame(step);
+}
+
+function makeElement(tag, className, text) {
+    const element = document.createElement(tag);
+
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+
+    return element;
+}
+
+// Tela de fim de jogo: só os botões recomeçam o jogo ou voltam ao menu.
+function showGameOverMessage() {
+    gameMessage.innerHTML = "";
+    setGameOverLook(true);
+
+    const newRecord = recordBeatenThisMatch && score > 0;
+
+    const emoji = makeElement("div", "over-emoji", newRecord ? "🎉" : "😿");
+    const title = makeElement("h2", "", newRecord ? "Novo recorde!" : "Fim de jogo");
+
+    const scoreBox = makeElement("div", "over-score");
+    const scoreLabel = makeElement("span", "over-label", "PONTOS");
+    const scoreValue = makeElement("strong", "", "0");
+    scoreBox.append(scoreLabel, scoreValue);
+
+    const stats = makeElement("div", "over-stats");
+
+    const recordStat = makeElement("div", "over-stat");
+    recordStat.append(makeElement("small", "", "RECORDE"), makeElement("b", "", `🏆 ${player.record}`));
+
+    const coinStat = makeElement("div", "over-stat");
+    coinStat.append(makeElement("small", "", "MOEDAS"), makeElement("b", "", `🪙 +${matchCoins}`));
+
+    stats.append(recordStat, coinStat);
+
+    const tip = makeElement("p", "over-tip", newRecord
+        ? "Você superou seu melhor resultado!"
+        : score === 0
+            ? "Toque para voar e passe pelos canos!"
+            : `Faltaram ${player.record - score + 1} ponto(s) para bater o recorde.`);
+
+    const playAgain = makeElement("button", "play-button", "▶ JOGAR NOVAMENTE");
+    playAgain.id = "startButton";
+    playAgain.type = "button";
+    playAgain.addEventListener("click", event => {
+        event.stopPropagation();
+        startGame();
+    });
+
+    const menuButton = makeElement("button", "over-menu-button", "← VOLTAR AO MENU");
+    menuButton.type = "button";
+    menuButton.addEventListener("click", event => {
+        event.stopPropagation();
+        backToMenu();
+    });
+
+    gameMessage.append(emoji, title, scoreBox, stats);
+
+    if (missionsButton.classList.contains("has-reward")) {
+        gameMessage.append(makeElement("div", "over-reward", "📋 Missão concluída! Resgate no menu."));
+    }
+
+    gameMessage.append(tip, playAgain, menuButton);
+    gameMessage.hidden = false;
+
+    animateCount(scoreValue, score);
+}
+
 function showGameMessage(title, description, buttonText) {
     gameMessage.innerHTML = "";
+    setGameOverLook(false);
 
     const heading = document.createElement("h2");
     heading.textContent = title;
@@ -1740,7 +1973,7 @@ function resumeGame() {
     state = "running";
     lastTime = 0;
     physicsAccumulator = 0;
-    gameMessage.hidden = true;
+    hideGameMessage();
     animationId = requestAnimationFrame(gameLoop);
 }
 
@@ -1783,6 +2016,7 @@ function startGame() {
     currentPipeSpeed = PIPE_SPEED;
     player.consecutivePipes = 0;
     recordBeatenThisMatch = false;
+    matchCoins = 0;
 
     bird = {
         x: GAME_W * 0.28,
@@ -1796,7 +2030,7 @@ function startGame() {
     state = "running";
     lastTime = 0;
     physicsAccumulator = 0;
-    gameMessage.hidden = true;
+    hideGameMessage();
 
     setMusicMode("game");
 
@@ -1835,9 +2069,8 @@ canvas.addEventListener("pointerdown", event => {
         flap();
     } else if (state === "paused") {
         resumeGame();
-    } else if (state === "over") {
-        if (performance.now() - gameOverTime >= RESTART_DELAY) resetGame();
     }
+    // Em "over" só os botões da tela de fim de jogo recomeçam ou voltam ao menu.
 });
 
 document.addEventListener("keydown", event => {
@@ -3345,6 +3578,27 @@ function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0) {
         target.fill();
     }
 
+    // Brilhos soltos ao redor do gato (cada ponto em seu próprio caminho).
+    const sparkles = {
+        galaxy: [["#cfe9ff", [[28, -26, 1.8], [-44, -36, 1.5], [-30, 12, 1.3], [38, 10, 1.4]]]],
+        neon: [
+            ["#ff6ac1", [[27, -25, 2], [-43, -37, 1.7]]],
+            ["#7ffcf0", [[-32, 11, 1.6], [37, 9, 1.5]]]
+        ]
+    }[skin.id];
+
+    if (sparkles) {
+        sparkles.forEach(([color, points]) => {
+            target.fillStyle = color;
+
+            points.forEach(([x, y, r]) => {
+                target.beginPath();
+                target.arc(x, y, r, 0, Math.PI * 2);
+                target.fill();
+            });
+        });
+    }
+
     if (skin.id === "flame") {
         target.fillStyle = "#ffd166";
         target.beginPath();
@@ -3537,11 +3791,7 @@ function startDeathAnimation() {
         if (death.time >= DEATH_MESSAGE_DELAY) {
             animationId = null;
 
-            showGameMessage(
-                "Fim de jogo! 🐱",
-                `Você fez ${score} ponto(s)! Recorde: ${player.record}.`,
-                "JOGAR NOVAMENTE"
-            );
+            showGameOverMessage();
             return;
         }
 
