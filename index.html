@@ -422,81 +422,159 @@
         .hud-gear-slot {
             display: flex;
             align-items: center;
-            margin-top: 10px;
+            margin-top: 6px;
         }
 
+        /* Engrenagem solta, sem moldura */
         .hud-gear {
-            display: grid;
-            place-items: center;
-            width: 40px;
-            height: 40px;
-            padding: 0;
-            border: 1px solid #684493;
-            border-radius: 50%;
-            background: #211333cc;
+            padding: 4px;
+            border: 0;
+            background: transparent;
             color: #fff;
-            font-size: 20px;
+            font-size: 28px;
+            line-height: 1;
             cursor: pointer;
-            box-shadow: 0 3px 0 #120a20;
-            transition: transform .25s, background .2s;
+            filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .65));
+            transition: transform .3s;
         }
 
         .hud-gear:hover {
-            background: #49305f;
-            transform: rotate(60deg);
+            transform: rotate(70deg);
         }
 
         .hud-gear:active {
-            transform: rotate(60deg) scale(.94);
+            transform: rotate(70deg) scale(.92);
         }
 
+        /* Logo estilo "livro de aventura" */
         .menu-logo {
-            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 7px;
+            max-width: 100%;
             text-align: center;
-            line-height: .92;
-            font-weight: 900;
-            text-transform: uppercase;
-            transform: rotate(-3deg);
-            animation: logoFloat 4.5s ease-in-out infinite;
+            pointer-events: none;
+            animation: menuRise .6s .05s ease-out backwards, logoFloat 5s .65s ease-in-out infinite;
         }
 
-        .menu-logo span {
-            display: block;
-            -webkit-text-stroke: 6px #2a0f55;
-            paint-order: stroke fill;
-            text-shadow: 0 5px 0 #2a0f55, 0 12px 22px #00000070;
+        .logo-title {
+            color: #fff1cf;
+            font: 900 clamp(38px, 12vw, 56px) / 1 Georgia, "Palatino Linotype", "Book Antiqua", serif;
+            letter-spacing: 3px;
+            text-shadow:
+                2px 0 #0e2a38, -2px 0 #0e2a38, 0 2px #0e2a38, 0 -2px #0e2a38,
+                1.5px 1.5px #0e2a38, -1.5px 1.5px #0e2a38, 1.5px -1.5px #0e2a38, -1.5px -1.5px #0e2a38,
+                0 5px 0 #0a1d28,
+                0 10px 22px rgba(0, 0, 0, .55),
+                0 0 26px rgba(255, 214, 120, .35);
         }
 
-        .logo-top {
-            color: #ffd45a;
-            font-size: clamp(40px, 13vw, 62px);
-            letter-spacing: 2px;
+        .logo-divider {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: min(80%, 280px);
+            color: #f2c777;
+            font-size: 11px;
         }
 
-        .logo-bottom {
-            margin-top: -2px;
-            color: #ff7ac0;
-            font-size: clamp(34px, 11vw, 52px);
-            letter-spacing: 9px;
-            padding-left: 9px;
+        .logo-divider i {
+            flex: 1;
+            height: 1.5px;
+            background: linear-gradient(90deg, transparent, #f2c777b0);
+        }
+
+        .logo-divider i:last-child {
+            background: linear-gradient(270deg, transparent, #f2c777b0);
+        }
+
+        .logo-tagline {
+            max-width: 94%;
+            color: #fff0c8;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 2.2px;
+            text-shadow: 0 0 6px rgba(10, 29, 40, .95), 0 1px 2px #0a1d28, 0 2px 8px rgba(0, 0, 0, .6);
         }
 
         @keyframes logoFloat {
-            0%, 100% { transform: rotate(-3deg) translateY(0); }
-            50% { transform: rotate(-3deg) translateY(-5px); }
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
         }
 
+        @keyframes menuRise {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: none; }
+        }
+
+        /* Barra superior com acabamento dourado */
+        #menu > .menu-hud {
+            animation: menuRise .55s ease-out both;
+        }
+
+        .hud-nickname {
+            text-shadow: 0 2px 4px rgba(0, 0, 0, .7);
+        }
+
+        .level-progress-info strong {
+            color: #ffd98a;
+        }
+
+        .level-progress-fill {
+            background: linear-gradient(90deg, #f2a93b, #ffe08a);
+            box-shadow: 0 0 8px #ffc65a88;
+        }
+
+        .hud-record {
+            background: linear-gradient(180deg, #1b1230ee, #0f0a1cee);
+            border: 1px solid #c69a4a;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .1);
+        }
+
+        .hud-record strong {
+            color: #ffd98a;
+            text-shadow: 0 2px 8px rgba(255, 184, 74, .45);
+        }
+
+        .hud-coins-slot #coinsDisplay {
+            border: 1px solid #c69a4a !important;
+            background: #140d24d9 !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .4) !important;
+        }
+
+        /* Botão jogar com brilho passando */
         #menu > .play-button {
+            position: relative;
+            overflow: hidden;
             padding: 17px 20px;
+            border: 1px solid rgba(255, 255, 255, .45);
             border-radius: 999px;
             font-size: 24px;
             letter-spacing: 2px;
-            animation: playPulse 2.4s ease-in-out infinite;
+            animation: menuRise .6s .1s ease-out backwards, playPulse 2.4s .7s ease-in-out infinite;
+        }
+
+        #menu > .play-button::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -60%;
+            width: 40%;
+            height: 100%;
+            background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .38), transparent);
+            transform: skewX(-20deg);
+            animation: playShine 3.8s ease-in-out infinite;
         }
 
         @keyframes playPulse {
             0%, 100% { transform: scale(1); }
             50% { transform: scale(1.025); }
+        }
+
+        @keyframes playShine {
+            0%, 55% { left: -60%; }
+            100% { left: 130%; }
         }
 
         .menu-nav {
@@ -505,13 +583,15 @@
             grid-auto-columns: 1fr;
             gap: 6px;
             padding: 6px;
-            border: 1px solid #4a3270;
+            border: 1px solid rgba(255, 255, 255, .14);
             border-radius: 24px;
-            background: #0f0a1ce6;
-            box-shadow: 0 10px 28px #00000066;
+            background: linear-gradient(180deg, #1a1230d9, #0d0818f2);
+            box-shadow: 0 10px 28px #00000080, inset 0 1px 0 rgba(255, 255, 255, .1);
+            animation: menuRise .55s .15s ease-out both;
         }
 
         .nav-button {
+            position: relative;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -538,6 +618,26 @@
         .nav-icon {
             font-size: 26px;
             line-height: 1;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .55));
+        }
+
+        /* Pontinho dourado: dá para comprar algo novo com suas moedas */
+        .nav-button.has-hint::after {
+            content: "";
+            position: absolute;
+            top: 6px;
+            right: calc(50% - 30px);
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ffd45a;
+            box-shadow: 0 0 0 2px #0f0a1c, 0 0 10px #ffd45a;
+            animation: hintPulse 1.8s ease-in-out infinite;
+        }
+
+        @keyframes hintPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.25); }
         }
 
         .nav-label {
@@ -551,8 +651,8 @@
         }
 
         @media (max-height: 640px) {
-            .logo-top { font-size: 34px; }
-            .logo-bottom { font-size: 28px; letter-spacing: 6px; }
+            .logo-title { font-size: 34px; }
+            .logo-tagline, .logo-divider { display: none; }
             #menu > .play-button { padding-top: 12px; padding-bottom: 12px; font-size: 20px; }
             .nav-icon { font-size: 21px; }
             .nav-button { padding-top: 6px; padding-bottom: 5px; }
@@ -560,7 +660,11 @@
 
         @media (prefers-reduced-motion: reduce) {
             .menu-logo,
-            #menu > .play-button {
+            #menu > .menu-hud,
+            #menu > .menu-nav,
+            #menu > .play-button,
+            #menu > .play-button::after,
+            .nav-button.has-hint::after {
                 animation: none;
             }
 
@@ -651,9 +755,10 @@
 
             </div>
 
-            <div class="menu-logo" role="img" aria-label="Flippy Cat">
-                <span class="logo-top">FLIPPY</span>
-                <span class="logo-bottom">CAT</span>
+            <div class="menu-logo" role="img" aria-label="Flippy Cat, um pequeno gato, uma grande aventura">
+                <span class="logo-title">FLIPPY CAT</span>
+                <span class="logo-divider"><i></i><b>✦</b><i></i></span>
+                <span class="logo-tagline">UM PEQUENO GATO, UMA GRANDE AVENTURA</span>
             </div>
 
             <div class="nickname-row">

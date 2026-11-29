@@ -944,10 +944,26 @@ nicknameInput.addEventListener("keydown", event => {
 // MOEDAS
 // ========================================
 
+// Pontinho dourado nos botões quando já dá para comprar algo novo.
+function updateShopHints() {
+    const canBuySkin = SKINS.some(skin =>
+        skin.price && !player.unlockedSkins.includes(skin.id) && player.coins >= skin.price
+    );
+
+    const canBuyScenario = SCENARIOS.some(scenario =>
+        scenario.price && !player.unlockedScenarios.includes(scenario.id) && player.coins >= scenario.price
+    );
+
+    if (skinsButton) skinsButton.classList.toggle("has-hint", canBuySkin);
+    if (scenariosButton) scenariosButton.classList.toggle("has-hint", canBuyScenario);
+}
+
 function updateCoinsDisplay() {
     if (coinsDisplay) {
         coinsDisplay.textContent = `🪙 ${player.coins} moedas`;
     }
+
+    updateShopHints();
 
     const panelCoins = $("scenarioCoins");
 
@@ -6081,6 +6097,25 @@ function drawMenuLobbyBackground(target, width, height, scenario, time, offset) 
     target.globalAlpha = 0.55;
     target.fillRect(0, horizon, width, 2);
     target.globalAlpha = 1;
+
+    // Vinheta e degradês: escurecem o topo e a base para dar leitura e profundidade.
+    const vignette = target.createRadialGradient(width / 2, height * 0.42, height * 0.22, width / 2, height * 0.42, height * 0.78);
+    vignette.addColorStop(0, "rgba(0,0,0,0)");
+    vignette.addColorStop(1, "rgba(0,0,0,.42)");
+    target.fillStyle = vignette;
+    target.fillRect(0, 0, width, height);
+
+    const topShade = target.createLinearGradient(0, 0, 0, height * 0.24);
+    topShade.addColorStop(0, "rgba(0,0,0,.35)");
+    topShade.addColorStop(1, "rgba(0,0,0,0)");
+    target.fillStyle = topShade;
+    target.fillRect(0, 0, width, height * 0.24);
+
+    const bottomShade = target.createLinearGradient(0, height * 0.7, 0, height);
+    bottomShade.addColorStop(0, "rgba(0,0,0,0)");
+    bottomShade.addColorStop(1, "rgba(0,0,0,.5)");
+    target.fillStyle = bottomShade;
+    target.fillRect(0, height * 0.7, width, height * 0.3);
 }
 
 function animateMenuFlight(timestamp) {
@@ -6121,13 +6156,28 @@ function animateMenuFlight(timestamp) {
         const flyY = areaRect.top - menuRect.top + areaRect.height * 0.52 + Math.sin(menuFlightTime / 520) * 10;
         const flyRotation = Math.sin(menuFlightTime / 700) * 0.05;
         const catScale = Math.max(1.1, Math.min(1.7, areaRect.height / 180, areaRect.width / 240));
-        const bob = Math.sin(menuFlightTime / 520);
-        const shadowY = areaRect.bottom - menuRect.top - 8;
 
-        menuFlightCtx.fillStyle = "rgba(0,0,0,.28)";
-        menuFlightCtx.beginPath();
-        menuFlightCtx.ellipse(flyX, shadowY, (46 - bob * 7) * catScale, 7 * catScale, 0, 0, Math.PI * 2);
-        menuFlightCtx.fill();
+        // Brilho quente atrás do gato e faíscas girando ao redor dele.
+        const halo = menuFlightCtx.createRadialGradient(flyX, flyY, 0, flyX, flyY, 120 * catScale);
+        halo.addColorStop(0, "rgba(255,236,190,.30)");
+        halo.addColorStop(1, "rgba(255,236,190,0)");
+        menuFlightCtx.fillStyle = halo;
+        menuFlightCtx.fillRect(flyX - 130 * catScale, flyY - 130 * catScale, 260 * catScale, 260 * catScale);
+
+        for (let i = 0; i < 6; i++) {
+            const angle = menuFlightTime / 1800 + (i * Math.PI * 2) / 6;
+            const radius = (72 + Math.sin(menuFlightTime / 700 + i) * 10) * catScale;
+            const twinkle = 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(menuFlightTime / 420 + i * 2.1));
+
+            drawSparkle(
+                menuFlightCtx,
+                flyX + Math.cos(angle) * radius,
+                flyY + Math.sin(angle) * radius * 0.65,
+                3 + (i % 3),
+                twinkle,
+                "#fff4d2"
+            );
+        }
 
         drawCatCharacter(menuFlightCtx, flyX, flyY, skin, catScale, flyRotation);
     }
