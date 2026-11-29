@@ -1302,3 +1302,8 @@ footer {
         animation: none;
     }
 }
+
+/* Na tela de fim de jogo só existe um caminho para o menu: o botão do cartão */
+.game-panel.is-over #backButton {
+    visibility: hidden;
+}
