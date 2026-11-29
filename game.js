@@ -181,6 +181,21 @@ function playScoreSound() {
     playTone(1174.66, 0.09, "square", 0.035, 0.07);
 }
 
+function playPowerupSound() {
+    if (!musicEnabled || !initializeAudio()) return;
+
+    playTone(660, 0.08, "square", 0.04);
+    playTone(990, 0.09, "square", 0.04, 0.07);
+    playTone(1320, 0.12, "square", 0.04, 0.14);
+}
+
+function playShieldBreakSound() {
+    if (!musicEnabled || !initializeAudio()) return;
+
+    playTone(300, 0.1, "sawtooth", 0.05);
+    playTone(180, 0.18, "triangle", 0.06, 0.08);
+}
+
 function scheduleMusicNote() {
     if (!audioContext || !musicEnabled) return;
 
@@ -313,11 +328,13 @@ function toggleMusic() {
 function updateMusicButton() {
     if (!musicButton) return;
 
-    musicButton.textContent = musicEnabled ? "🔊" : "🔇";
+    musicButton.textContent = musicEnabled ? "Ligado" : "Desligado";
+    musicButton.classList.toggle("on", musicEnabled);
+    musicButton.setAttribute("aria-checked", String(musicEnabled));
 
     const description = musicEnabled
-        ? "Desativar música"
-        : "Ativar música";
+        ? "Desativar som e música"
+        : "Ativar som e música";
 
     musicButton.setAttribute("aria-label", description);
     musicButton.title = description;
@@ -689,6 +706,45 @@ let pipesUntilSpecial = 0;
 let toastTimer = null;
 let recordBeatenThisMatch = false;
 let matchCoins = 0;
+
+// Power-ups da partida (itens que aparecem dentro dos canos).
+const SLOW_MS = 6000;
+const MAGNET_MS = 8000;
+const SHIELD_INVULN_MS = 1500;
+const SLOW_FACTOR = 0.62;
+
+let powerups = { shield: false, invuln: 0, slow: 0, magnet: 0 };
+
+// Trava os salvamentos enquanto um backup é restaurado (senão o jogo salvaria
+// o progresso antigo por cima do restaurado ao recarregar a página).
+let progressLocked = false;
+let pickups = [];
+let pipesSincePickup = 0;
+
+const POWERUP_INFO = {
+    shield: { emoji: "🛡️", color: "120,230,255", toast: "🛡️ Escudo! Aguenta uma batida." },
+    slow: { emoji: "🐢", color: "140,190,255", toast: "🐢 Câmera lenta por 6 segundos!" },
+    magnet: { emoji: "🧲", color: "255,205,80", toast: "🧲 Ímã! Moedas em dobro por 8 segundos." }
+};
+
+// Vibração (celulares que suportam).
+let vibrationEnabled = localStorage.getItem("flippyCatVibration") !== "false";
+
+function vibrate(pattern) {
+    if (!vibrationEnabled || !navigator.vibrate) return;
+
+    try {
+        navigator.vibrate(pattern);
+    } catch (error) {
+        // Ignora: alguns navegadores bloqueiam a vibração.
+    }
+}
+
+function resetPowerups() {
+    powerups = { shield: false, invuln: 0, slow: 0, magnet: 0 };
+    pickups = [];
+    pipesSincePickup = 0;
+}
 let gameOverTime = 0;
 const RESTART_DELAY = 700;
 
@@ -829,6 +885,8 @@ function validNumber(value) {
 }
 
 function savePlayer() {
+    if (progressLocked) return false;
+
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(player));
         return true;
@@ -919,7 +977,8 @@ function createScenarioShop() {
     scenariosButton = document.createElement("button");
     scenariosButton.type = "button";
     scenariosButton.className = skinsButton.className;
-    scenariosButton.textContent = "🌍 CENÁRIOS";
+    scenariosButton.innerHTML =
+        '<span class="nav-icon">🌍</span><span class="nav-label">CENÁRIOS</span>';
     scenariosButton.addEventListener("click", openScenarios);
 
     // Como o botão Jogar já está antes de Skins no HTML,
@@ -943,41 +1002,21 @@ function createScenarioShop() {
         width: fit-content;
     `;
 
-    scenariosButton.insertAdjacentElement("afterend", coinsDisplay);
+    // As moedas ficam na barra superior do menu.
+    const coinsSlot = document.getElementById("hudCoinsSlot");
 
-    // BOTÃO DE MÚSICA: SOMENTE O EMOJI ABAIXO DO RECORDE.
+    if (coinsSlot) coinsSlot.appendChild(coinsDisplay);
+    else scenariosButton.insertAdjacentElement("afterend", coinsDisplay);
+
+    // Interruptor de som e música (fica dentro dos ajustes).
     musicButton = document.createElement("button");
     musicButton.type = "button";
     musicButton.id = "musicButton";
-
-    musicButton.style.cssText = `
-        display: block;
-        margin: 7px auto 0;
-        padding: 3px 8px;
-        border: 0;
-        border-radius: 8px;
-        background: transparent;
-        color: white;
-        font-size: 20px;
-        line-height: 1.2;
-        cursor: pointer;
-        transition: transform 0.2s, background 0.2s;
-    `;
-
-    musicButton.addEventListener("mouseenter", () => {
-        musicButton.style.transform = "scale(1.15)";
-        musicButton.style.background = "rgba(166, 107, 255, 0.15)";
-    });
-
-    musicButton.addEventListener("mouseleave", () => {
-        musicButton.style.transform = "scale(1)";
-        musicButton.style.background = "transparent";
-    });
-
+    musicButton.className = "toggle-button";
+    musicButton.setAttribute("role", "switch");
     musicButton.addEventListener("click", toggleMusic);
 
-    // Coloca o controle dentro do quadro do recorde, abaixo de "RECORDE".
-    const musicSlot = document.getElementById("hudMusicSlot");
+    const musicSlot = document.getElementById("settingsMusicSlot");
 
     if (musicSlot) {
         musicSlot.appendChild(musicButton);
@@ -1768,6 +1807,223 @@ function claimDailyMission(mission) {
 // MENSAGENS
 // ========================================
 
+// ========================================
+// AJUSTES E BACKUP DO PROGRESSO
+// ========================================
+
+const settingsButton = $("settingsButton");
+const settingsPanel = $("settingsPanel");
+const closeSettingsButton = $("closeSettings");
+const vibrationToggle = $("vibrationToggle");
+const exportProgressButton = $("exportProgress");
+const exportCodeBox = $("exportCode");
+const exportActions = $("exportActions");
+const copyCodeButton = $("copyCode");
+const downloadCodeButton = $("downloadCode");
+const importCodeBox = $("importCode");
+const importProgressButton = $("importProgress");
+const importFileInput = $("importFile");
+const importStatus = $("importStatus");
+
+const BACKUP_PREFIX = "FLIPPYCAT1-";
+
+function openSettings() {
+    menu.hidden = true;
+    skinsPanel.hidden = true;
+    scenariosPanel.hidden = true;
+    achievementsPanel.hidden = true;
+    dailyLoginPanel.hidden = true;
+    missionsPanel.hidden = true;
+    settingsPanel.hidden = false;
+
+    exportCodeBox.hidden = true;
+    exportActions.hidden = true;
+    importStatus.textContent = "";
+    updateVibrationToggle();
+}
+
+function closeSettings() {
+    settingsPanel.hidden = true;
+    menu.hidden = false;
+}
+
+function updateVibrationToggle() {
+    vibrationToggle.textContent = vibrationEnabled ? "Ligada" : "Desligada";
+    vibrationToggle.setAttribute("aria-checked", String(vibrationEnabled));
+    vibrationToggle.classList.toggle("on", vibrationEnabled);
+}
+
+function checksum(text) {
+    let hash = 2166136261;
+
+    for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+
+    return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+function buildBackupCode() {
+    savePlayer();
+
+    const data = {
+        app: "flippy-cat",
+        version: 1,
+        savedAt: new Date().toISOString(),
+        player: JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"),
+        settings: {
+            music: localStorage.getItem("flippyCatMusicEnabled"),
+            vibration: localStorage.getItem("flippyCatVibration")
+        }
+    };
+
+    const body = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+
+    return `${BACKUP_PREFIX}${body}-${checksum(body)}`;
+}
+
+// Devolve os dados do backup ou lança um erro com a mensagem para o jogador.
+function readBackupCode(rawCode) {
+    const code = rawCode.replace(/\s+/g, "");
+
+    if (!code.startsWith(BACKUP_PREFIX)) {
+        throw new Error("Esse código não parece ser do Flippy Cat.");
+    }
+
+    const dash = code.lastIndexOf("-");
+    const body = code.slice(BACKUP_PREFIX.length, dash);
+    const sum = code.slice(dash + 1);
+
+    if (dash <= BACKUP_PREFIX.length || checksum(body) !== sum) {
+        throw new Error("O código está incompleto ou foi alterado. Copie de novo.");
+    }
+
+    let data;
+
+    try {
+        data = JSON.parse(decodeURIComponent(escape(atob(body))));
+    } catch (error) {
+        throw new Error("Não consegui ler esse código.");
+    }
+
+    if (!data || data.app !== "flippy-cat" || !data.player || typeof data.player !== "object") {
+        throw new Error("Esse código não tem um progresso válido.");
+    }
+
+    return data;
+}
+
+function showBackupCode() {
+    exportCodeBox.value = buildBackupCode();
+    exportCodeBox.hidden = false;
+    exportActions.hidden = false;
+    exportCodeBox.focus();
+    exportCodeBox.select();
+    exportCodeBox.scrollTop = 0;
+    showToast("Código gerado! Copie ou baixe e guarde bem.");
+}
+
+async function copyBackupCode() {
+    try {
+        await navigator.clipboard.writeText(exportCodeBox.value);
+    } catch (error) {
+        exportCodeBox.select();
+        document.execCommand("copy");
+    }
+
+    showToast("Código copiado! 📋");
+}
+
+function downloadBackupCode() {
+    const blob = new Blob([exportCodeBox.value], { type: "text/plain" });
+    const link = document.createElement("a");
+
+    link.href = URL.createObjectURL(blob);
+    link.download = "flippy-cat-progresso.txt";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function restoreBackup() {
+    importStatus.textContent = "";
+
+    let data;
+
+    try {
+        data = readBackupCode(importCodeBox.value);
+    } catch (error) {
+        importStatus.textContent = "⚠️ " + error.message;
+        return;
+    }
+
+    const coins = Number(data.player.coins) || 0;
+    const record = Number(data.player.record) || 0;
+
+    const ok = window.confirm(
+        `Restaurar este progresso?\n\nMoedas: ${coins}\nRecorde: ${record}\n\n` +
+        "O progresso atual deste aparelho será substituído."
+    );
+
+    if (!ok) return;
+
+    progressLocked = true;
+
+    // Guarda o progresso atual, por segurança, antes de substituir.
+    const current = localStorage.getItem(STORAGE_KEY);
+
+    if (current) localStorage.setItem("flippyCatBackupBeforeImport", current);
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data.player));
+
+    const settings = data.settings || {};
+
+    ["music:flippyCatMusicEnabled", "vibration:flippyCatVibration"].forEach(pair => {
+        const [name, key] = pair.split(":");
+
+        if (settings[name] === "true" || settings[name] === "false") {
+            localStorage.setItem(key, settings[name]);
+        }
+    });
+
+    importStatus.textContent = "✅ Progresso restaurado! Recarregando...";
+    setTimeout(() => location.reload(), 600);
+}
+
+settingsButton.addEventListener("click", openSettings);
+closeSettingsButton.addEventListener("click", closeSettings);
+
+vibrationToggle.addEventListener("click", () => {
+    vibrationEnabled = !vibrationEnabled;
+    localStorage.setItem("flippyCatVibration", String(vibrationEnabled));
+    updateVibrationToggle();
+    vibrate(40);
+});
+
+exportProgressButton.addEventListener("click", showBackupCode);
+copyCodeButton.addEventListener("click", copyBackupCode);
+downloadCodeButton.addEventListener("click", downloadBackupCode);
+importProgressButton.addEventListener("click", restoreBackup);
+
+importFileInput.addEventListener("change", () => {
+    const file = importFileInput.files[0];
+
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+        importCodeBox.value = String(reader.result || "").trim();
+        importStatus.textContent = "Arquivo carregado. Toque em RESTAURAR.";
+    };
+
+    reader.readAsText(file);
+    importFileInput.value = "";
+});
+
 function showToast(message) {
     clearTimeout(toastTimer);
 
@@ -1989,6 +2245,7 @@ function resetGame() {
     pipeTimer = 0;
     pipesUntilSpecial = 0;
     pipes = [];
+    resetPowerups();
     currentPipeSpeed = PIPE_SPEED;
     player.consecutivePipes = 0;
 
@@ -2057,6 +2314,7 @@ function startGame() {
     pipeTimer = 0;
     pipesUntilSpecial = 0;
     pipes = [];
+    resetPowerups();
     currentPipeSpeed = PIPE_SPEED;
     player.consecutivePipes = 0;
     recordBeatenThisMatch = false;
@@ -2189,6 +2447,180 @@ function createPipe() {
     }
 
     pipes.push(pipe);
+
+    // Às vezes um item aparece no meio do vão de um cano comum.
+    pipesSincePickup++;
+
+    if (!isSpecial && score >= 2 && pipesSincePickup >= 4 && Math.random() < 0.4) {
+        const types = Object.keys(POWERUP_INFO).filter(type => type !== "shield" || !powerups.shield);
+
+        pickups.push({
+            x: pipe.x + PIPE_WIDTH / 2,
+            y: (pipe.top + pipe.bottom) / 2,
+            type: types[Math.floor(Math.random() * types.length)]
+        });
+
+        pipesSincePickup = 0;
+    }
+}
+
+// ========================================
+// POWER-UPS
+// ========================================
+
+function collectPickup(pickup) {
+    const info = POWERUP_INFO[pickup.type];
+
+    if (pickup.type === "shield") powerups.shield = true;
+    if (pickup.type === "slow") powerups.slow = SLOW_MS;
+    if (pickup.type === "magnet") powerups.magnet = MAGNET_MS;
+
+    showToast(info.toast);
+    playPowerupSound();
+    vibrate([20, 30, 20]);
+}
+
+function breakShield() {
+    powerups.shield = false;
+    powerups.invuln = SHIELD_INVULN_MS;
+
+    vibrate(60);
+    playShieldBreakSound();
+    showToast("🛡️ O escudo te salvou!");
+}
+
+// Retorna true se a batida foi absorvida (o jogo continua) e false se acabou.
+function absorbHit(kind) {
+    if (kind === "bounds") {
+        if (powerups.shield || powerups.invuln > 0) {
+            const atBottom = bird.y > GAME_H / 2;
+
+            bird.y = atBottom ? GAME_H - CAT_HALF_HEIGHT - 2 : CAT_HALF_HEIGHT + 2;
+            bird.velocity = atBottom ? FLAP_FORCE : 0.05;
+
+            if (powerups.shield) breakShield();
+
+            return true;
+        }
+
+        endGame();
+        return false;
+    }
+
+    if (powerups.invuln > 0) return true;
+
+    if (powerups.shield) {
+        breakShield();
+        return true;
+    }
+
+    endGame();
+    return false;
+}
+
+function isOverlappingAnyPipe() {
+    return pipes.some(pipe =>
+        bird.x + CAT_HALF_WIDTH > pipe.x &&
+        bird.x - CAT_HALF_WIDTH < pipe.x + PIPE_WIDTH
+    );
+}
+
+function tickPowerups(delta) {
+    powerups.slow = Math.max(0, powerups.slow - delta);
+    powerups.magnet = Math.max(0, powerups.magnet - delta);
+
+    if (powerups.invuln > 0) {
+        powerups.invuln -= delta;
+
+        // Não acaba a proteção com o gato ainda dentro de um cano.
+        if (powerups.invuln <= 0 && isOverlappingAnyPipe()) powerups.invuln = 1;
+    }
+}
+
+function drawPickup(pickup) {
+    const info = POWERUP_INFO[pickup.type];
+    const bob = Math.sin(elapsed / 250 + pickup.x * 0.05) * 3;
+    const y = pickup.y + bob;
+
+    drawGlow(ctx, info.color, pickup.x, y, 30, 0.55 + Math.sin(elapsed / 200) * 0.15);
+
+    ctx.fillStyle = "rgba(14,8,30,.65)";
+    ctx.strokeStyle = `rgba(${info.color},.95)`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(pickup.x, y, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "19px Segoe UI Emoji, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(info.emoji, pickup.x, y + 1);
+}
+
+function drawPowerupEffects() {
+    if (powerups.slow > 0) {
+        ctx.fillStyle = "rgba(110,190,255,.10)";
+        ctx.fillRect(0, 0, GAME_W, GAME_H);
+    }
+
+    if (powerups.magnet > 0) {
+        const pulse = (elapsed % 700) / 700;
+
+        ctx.strokeStyle = `rgba(255,205,80,${0.55 * (1 - pulse)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, 30 + pulse * 26, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    if (powerups.shield) {
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed / 180);
+
+        ctx.fillStyle = `rgba(120,230,255,${0.12 + pulse * 0.08})`;
+        ctx.strokeStyle = `rgba(150,240,255,${0.7 + pulse * 0.3})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+}
+
+function drawPowerupHud() {
+    const items = [];
+
+    if (powerups.shield) items.push({ info: POWERUP_INFO.shield, fraction: 1 });
+    if (powerups.slow > 0) items.push({ info: POWERUP_INFO.slow, fraction: powerups.slow / SLOW_MS });
+    if (powerups.magnet > 0) items.push({ info: POWERUP_INFO.magnet, fraction: powerups.magnet / MAGNET_MS });
+
+    items.forEach((item, index) => {
+        const x = 8;
+        const y = 8 + index * 28;
+        const w = 86;
+        const h = 22;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(10,6,24,.66)";
+        ctx.strokeStyle = `rgba(${item.info.color},.85)`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 11);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = "13px Segoe UI Emoji, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff";
+        ctx.fillText(item.info.emoji, x + 14, y + h / 2 + 1);
+
+        ctx.fillStyle = "rgba(255,255,255,.18)";
+        ctx.fillRect(x + 28, y + h / 2 - 2.5, w - 38, 5);
+        ctx.fillStyle = `rgb(${item.info.color})`;
+        ctx.fillRect(x + 28, y + h / 2 - 2.5, (w - 38) * item.fraction, 5);
+        ctx.restore();
+    });
 }
 
 // ========================================
@@ -2196,6 +2628,11 @@ function createPipe() {
 // ========================================
 
 function update(delta) {
+    tickPowerups(delta);
+
+    // Câmera lenta: o mundo anda mais devagar (a duração do efeito é em tempo real).
+    if (powerups.slow > 0) delta *= SLOW_FACTOR;
+
     elapsed += delta;
     pipeTimer += delta;
 
@@ -2227,15 +2664,20 @@ function update(delta) {
 
             if (!pipe.coinCollected) {
                 const coinX = pipe.x + PIPE_WIDTH / 2;
-                const closeX = Math.abs(bird.x - coinX) < CAT_HALF_WIDTH + 11;
-                const closeY = Math.abs(bird.y - pipe.coinY) < CAT_HALF_HEIGHT + 11;
+                // Com o ímã ativo, a moeda é atraída de mais longe.
+                const magnet = powerups.magnet > 0;
+                const closeX = Math.abs(bird.x - coinX) < CAT_HALF_WIDTH + (magnet ? 120 : 11);
+                const closeY = Math.abs(bird.y - pipe.coinY) < CAT_HALF_HEIGHT + (magnet ? 140 : 11);
 
                 if (closeX && closeY) {
+                    const reward = magnet ? 20 : 10;
+
                     pipe.coinCollected = true;
-                    earnCoin(10);
+                    earnCoin(reward);
                     trackDailyMissionProgress("specialCoins", 1);
-                    showToast("Moeda especial! +10 moedas 🪙");
+                    showToast(`Moeda especial! +${reward} moedas 🪙`);
                     playScoreSound();
+                    vibrate(25);
                 }
             }
         }
@@ -2246,8 +2688,9 @@ function update(delta) {
             player.consecutivePipes++;
             trackDailyMissionProgress("score", score, true);
 
-            earnCoin();
+            earnCoin(powerups.magnet > 0 ? 2 : 1);
             playScoreSound();
+            vibrate(12);
 
             scoreElement.textContent = score;
 
@@ -2267,12 +2710,27 @@ function update(delta) {
 
     pipes = pipes.filter(pipe => pipe.x + PIPE_WIDTH > -10);
 
+    // Itens: andam com os canos e são pegos ao encostar.
+    for (const pickup of pickups) {
+        pickup.x -= currentPipeSpeed * delta;
+
+        if (
+            !pickup.taken &&
+            Math.abs(bird.x - pickup.x) < CAT_HALF_WIDTH + 12 &&
+            Math.abs(bird.y - pickup.y) < CAT_HALF_HEIGHT + 12
+        ) {
+            pickup.taken = true;
+            collectPickup(pickup);
+        }
+    }
+
+    pickups = pickups.filter(pickup => !pickup.taken && pickup.x > -30);
+
     if (
         bird.y - CAT_HALF_HEIGHT < 0 ||
         bird.y + CAT_HALF_HEIGHT > GAME_H
     ) {
-        endGame();
-        return;
+        if (!absorbHit("bounds")) return;
     }
 
     for (const pipe of pipes) {
@@ -2285,8 +2743,8 @@ function update(delta) {
             bird.y + CAT_HALF_HEIGHT > pipe.bottom;
 
         if (overlapsX && hitsPipe) {
-            endGame();
-            return;
+            if (!absorbHit("pipe")) return;
+            break;
         }
     }
 }
@@ -5662,7 +6120,16 @@ function animateMenuFlight(timestamp) {
         const flyX = areaRect.left - menuRect.left + areaRect.width * 0.46;
         const flyY = areaRect.top - menuRect.top + areaRect.height * 0.52 + Math.sin(menuFlightTime / 520) * 10;
         const flyRotation = Math.sin(menuFlightTime / 700) * 0.05;
-        drawCatCharacter(menuFlightCtx, flyX, flyY, skin, 1, flyRotation);
+        const catScale = Math.max(1.1, Math.min(1.7, areaRect.height / 180, areaRect.width / 240));
+        const bob = Math.sin(menuFlightTime / 520);
+        const shadowY = areaRect.bottom - menuRect.top - 8;
+
+        menuFlightCtx.fillStyle = "rgba(0,0,0,.28)";
+        menuFlightCtx.beginPath();
+        menuFlightCtx.ellipse(flyX, shadowY, (46 - bob * 7) * catScale, 7 * catScale, 0, 0, Math.PI * 2);
+        menuFlightCtx.fill();
+
+        drawCatCharacter(menuFlightCtx, flyX, flyY, skin, catScale, flyRotation);
     }
 
     requestAnimationFrame(animateMenuFlight);
@@ -5676,7 +6143,18 @@ function draw() {
         drawPipe(pipe);
     }
 
+    pickups.forEach(drawPickup);
+
+    // Pisca enquanto está protegido depois de perder o escudo.
+    if (powerups.invuln > 0 && Math.floor(elapsed / 90) % 2 === 0) {
+        ctx.globalAlpha = 0.4;
+    }
+
     drawCat();
+    ctx.globalAlpha = 1;
+
+    drawPowerupEffects();
+    drawPowerupHud();
 }
 
 // ========================================
@@ -5717,6 +6195,7 @@ function endGame() {
     stopGame();
 
     playLoseSound();
+    vibrate([70, 40, 120]);
 
     player.bestSurvival = Math.max(player.bestSurvival, elapsed);
 
@@ -5803,6 +6282,8 @@ function drawDeathFrame(death) {
     for (const pipe of pipes) {
         drawPipe(pipe);
     }
+
+    pickups.forEach(drawPickup);
 
     drawCat();
 

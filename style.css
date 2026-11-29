@@ -1307,3 +1307,129 @@ footer {
 .game-panel.is-over #backButton {
     visibility: hidden;
 }
+
+/* ---------- Ajustes e backup ---------- */
+.settings-button {
+    width: 100%;
+    margin-top: 10px;
+    padding: 11px;
+    border: 1px solid #5a3d84;
+    border-radius: 14px;
+    color: #cdb8f0;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .4px;
+    background: #ffffff0a;
+    cursor: pointer;
+    transition: background .2s, transform .2s;
+}
+
+.settings-button:hover {
+    background: #ffffff18;
+    transform: translateY(-1px);
+}
+
+.settings-card {
+    margin-bottom: 14px;
+    padding: 16px;
+    border: 1px solid #4a3270;
+    border-radius: 16px;
+    background: #0f0a1c99;
+}
+
+.settings-card h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+}
+
+.settings-card p {
+    margin: 0 0 12px;
+    color: #bda4e6;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.settings-row small {
+    display: block;
+    margin-top: 3px;
+    color: #a98fd1;
+    font-size: 12px;
+}
+
+.toggle-button {
+    min-width: 98px;
+    padding: 9px 12px;
+    border: 1px solid #5a3d84;
+    border-radius: 999px;
+    color: #cdb8f0;
+    font-family: inherit;
+    font-weight: 900;
+    background: #ffffff0f;
+    cursor: pointer;
+}
+
+.toggle-button.on {
+    color: #fff;
+    border-color: #b07dff;
+    background: linear-gradient(145deg, #a66bff, #7b3fe0);
+}
+
+.settings-code {
+    width: 100%;
+    min-height: 92px;
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid #5a3d84;
+    border-radius: 12px;
+    color: #e4d3ff;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px;
+    word-break: break-all;
+    resize: vertical;
+    background: #0a0614;
+}
+
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.settings-small {
+    padding: 10px 14px;
+    border: 1px solid #6b4a99;
+    border-radius: 12px;
+    color: #e4d3ff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    background: #ffffff0f;
+    cursor: pointer;
+}
+
+.settings-small:hover {
+    background: #ffffff1c;
+}
+
+.settings-danger {
+    color: #fff;
+    border-color: #ff7aa0;
+    background: #ff3d6e55;
+}
+
+.settings-status {
+    display: block;
+    margin-top: 10px;
+    color: #ffd6e2;
+    font-size: 12.5px;
+    font-weight: 700;
+}
