@@ -46,12 +46,64 @@ const gameScreen = $("gameScreen");
 const canvas = $("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-// Tamanho lógico do jogo. O canvas em si usa a resolução real da tela
-// (setupCanvasResolution), então o desenho fica nítido em qualquer celular.
-const GAME_W = 360;
-const GAME_H = 520;
+// Tamanho lógico do jogo: a altura fica perto de 520 e a largura acompanha o
+// formato da tela (o jogo ocupa a tela toda). Em telas largas, ele fica numa
+// coluna centralizada. O canvas usa a resolução real da tela (nitidez).
+let GAME_W = 360;
+let GAME_H = 520;
 
-function setupCanvasResolution() {
+const GAME_BASE_H = 520;
+const GAME_MIN_W = 300;
+const GAME_MAX_W = 420;
+const GAME_MIN_H = 480;
+const GAME_MAX_H = 620;
+
+function computeGameSize() {
+    const ratio = window.innerWidth / Math.max(1, window.innerHeight);
+    const width = Math.round(Math.max(GAME_MIN_W, Math.min(GAME_MAX_W, GAME_BASE_H * ratio)));
+    const height = Math.round(Math.max(GAME_MIN_H, Math.min(GAME_MAX_H, width / ratio)));
+
+    return { width, height };
+}
+
+// Encaixa o canvas na tela, sem distorcer.
+function layoutGameCanvas() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const aspect = GAME_W / GAME_H;
+
+    let cssH = vh;
+    let cssW = vh * aspect;
+
+    if (cssW > vw) {
+        cssW = vw;
+        cssH = vw / aspect;
+    }
+
+    // Diferença pequena demais para notar: preenche a tela inteira (sem tarjas).
+    if (cssW >= vw * 0.97 && cssH >= vh * 0.97) {
+        cssW = vw;
+        cssH = vh;
+    }
+
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
+
+    const gameTop = document.getElementById("gameTop");
+
+    if (gameTop) gameTop.style.width = `${cssW}px`;
+}
+
+function setupCanvasResolution(allowResize = true) {
+    if (allowResize) {
+        const size = computeGameSize();
+
+        GAME_W = size.width;
+        GAME_H = size.height;
+    }
+
+    layoutGameCanvas();
+
     const cssWidth = canvas.clientWidth || GAME_W;
     const scale = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * cssWidth / GAME_W));
     const width = Math.round(GAME_W * scale);
@@ -68,7 +120,8 @@ function setupCanvasResolution() {
 setupCanvasResolution();
 
 window.addEventListener("resize", () => {
-    setupCanvasResolution();
+    // Só muda o tamanho lógico quando não há partida em andamento.
+    setupCanvasResolution(state === "ready");
 
     if (state !== "running" && state !== "over") draw();
 });
@@ -720,6 +773,9 @@ let powerups = { shield: false, invuln: 0, slow: 0, magnet: 0 };
 let progressLocked = false;
 let pickups = [];
 let pipesSincePickup = 0;
+let lastPipeTop = null;
+let effects = [];
+const MAX_PIPE_SHIFT = 170;
 
 const POWERUP_INFO = {
     shield: { emoji: "🛡️", color: "120,230,255", toast: "🛡️ Escudo! Aguenta uma batida." },
@@ -744,6 +800,92 @@ function resetPowerups() {
     powerups = { shield: false, invuln: 0, slow: 0, magnet: 0 };
     pickups = [];
     pipesSincePickup = 0;
+    lastPipeTop = null;
+    effects = [];
+}
+
+// ---------- Efeitos visuais ----------
+
+function addSparks(x, y, color, count, speed = 0.18) {
+    for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+        const velocity = speed * (0.5 + Math.random() * 0.7);
+
+        effects.push({
+            type: "spark",
+            x, y,
+            vx: Math.cos(angle) * velocity,
+            vy: Math.sin(angle) * velocity,
+            size: 2 + Math.random() * 2.2,
+            color,
+            life: 0,
+            max: 380 + Math.random() * 220
+        });
+    }
+}
+
+function addRing(x, y, color, size = 8, grow = 34) {
+    effects.push({ type: "ring", x, y, size, grow, color, life: 0, max: 420 });
+}
+
+function addFloatingText(x, y, text, color) {
+    effects.push({ type: "text", x, y, vx: 0, vy: -0.05, text, color, life: 0, max: 900 });
+}
+
+// Explosão dourada ao pegar uma moeda: faíscas, anel e "+N" subindo.
+function burstCoin(x, y, reward) {
+    addSparks(x, y, "#ffd45a", 12, 0.22);
+    addRing(x, y, "255,212,90");
+    addFloatingText(bird.x + 6, bird.y - 30, `+${reward}`, "#ffd45a");
+}
+
+function updateEffects(delta) {
+    for (const effect of effects) {
+        effect.life += delta;
+        effect.x += (effect.vx || 0) * delta;
+        effect.y += (effect.vy || 0) * delta;
+
+        if (effect.type === "spark") {
+            effect.vx *= 0.97;
+            effect.vy = effect.vy * 0.97 + 0.0003 * delta;
+        }
+    }
+
+    effects = effects.filter(effect => effect.life < effect.max);
+}
+
+function drawEffects() {
+    for (const effect of effects) {
+        const t = effect.life / effect.max;
+
+        if (effect.type === "spark") {
+            ctx.globalAlpha = 1 - t;
+            ctx.fillStyle = effect.color;
+            ctx.beginPath();
+            ctx.arc(effect.x, effect.y, effect.size * (1 - t * 0.5), 0, Math.PI * 2);
+            ctx.fill();
+        } else if (effect.type === "ring") {
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = `rgba(${effect.color},${0.9 * (1 - t)})`;
+            ctx.lineWidth = 1 + 3 * (1 - t);
+            ctx.beginPath();
+            ctx.arc(effect.x, effect.y, effect.size + effect.grow * t, 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (effect.type === "text") {
+            ctx.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+            ctx.font = '900 19px Georgia, "Palatino Linotype", serif';
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.lineJoin = "round";
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = "#0e2a38";
+            ctx.strokeText(effect.text, effect.x, effect.y);
+            ctx.fillStyle = effect.color;
+            ctx.fillText(effect.text, effect.x, effect.y);
+        }
+    }
+
+    ctx.globalAlpha = 1;
 }
 let gameOverTime = 0;
 const RESTART_DELAY = 700;
@@ -755,12 +897,12 @@ let coinsDisplay;
 const GRAVITY = 0.00085;
 const FLAP_FORCE = -0.32;
 const PIPE_SPEED = 0.13;          // velocidade inicial
-const PIPE_SPEED_MAX = 0.175;     // velocidade máxima
-const PIPE_SPACING = 214;         // distância entre canos (px), constante
+const PIPE_SPEED_MAX = 0.17;      // velocidade máxima
+const PIPE_SPACING = 260;         // distância entre canos (px), constante
 const PIPE_WIDTH = 56;
-const PIPE_GAP = 155;             // vão inicial
-const PIPE_GAP_MIN = 126;         // vão mínimo
-const DIFFICULTY_MAX_SCORE = 25;  // pontuação em que a dificuldade chega ao máximo
+const PIPE_GAP = 160;             // vão inicial
+const PIPE_GAP_MIN = 134;         // vão mínimo
+const DIFFICULTY_MAX_SCORE = 30;  // pontuação em que a dificuldade chega ao máximo
 
 let currentPipeSpeed = PIPE_SPEED;
 
@@ -2213,7 +2355,11 @@ function backToMenu() {
 }
 
 playButton.addEventListener("click", openGame);
-backButton.addEventListener("click", backToMenu);
+// Durante a partida o botão pausa; fora dela, volta ao menu.
+backButton.addEventListener("click", () => {
+    if (state === "running") pauseGame();
+    else backToMenu();
+});
 
 // ========================================
 // CONTROLE DE PARTIDAS E DIAS
@@ -2306,6 +2452,14 @@ function pauseGame() {
         "Toque para continuar.",
         "CONTINUAR"
     );
+
+    const menuButton = makeElement("button", "over-menu-button", "← VOLTAR AO MENU");
+    menuButton.type = "button";
+    menuButton.addEventListener("click", event => {
+        event.stopPropagation();
+        backToMenu();
+    });
+    gameMessage.append(menuButton);
 }
 
 function startGame() {
@@ -2378,7 +2532,10 @@ function flap() {
 // CONTROLES
 // ========================================
 
-canvas.addEventListener("pointerdown", event => {
+gameScreen.addEventListener("pointerdown", event => {
+    // Botões (pausa, menu, jogar...) têm a própria ação.
+    if (event.target.closest("button")) return;
+
     event.preventDefault();
 
     if (state === "ready") {
@@ -2438,7 +2595,15 @@ function createPipe() {
     const moveAmplitude = 55;
     const minTop = margin + (isSpecial ? moveAmplitude : 0);
     const maxTop = GAME_H - gap - margin - (isSpecial ? moveAmplitude : 0);
-    const topHeight = minTop + Math.random() * Math.max(1, maxTop - minTop);
+    let topHeight = minTop + Math.random() * Math.max(1, maxTop - minTop);
+
+    // Em telas altas o vão não "pula" longe demais de um cano para o outro.
+    if (lastPipeTop !== null) {
+        topHeight = Math.max(lastPipeTop - MAX_PIPE_SHIFT, Math.min(lastPipeTop + MAX_PIPE_SHIFT, topHeight));
+        topHeight = Math.max(minTop, Math.min(maxTop, topHeight));
+    }
+
+    lastPipeTop = topHeight;
 
     if (isSpecial) {
         pipesUntilSpecial = 2 + Math.floor(Math.random() * 3);
@@ -2494,6 +2659,9 @@ function collectPickup(pickup) {
     showToast(info.toast);
     playPowerupSound();
     vibrate([20, 30, 20]);
+
+    addRing(pickup.x, pickup.y, info.color, 10, 44);
+    addSparks(pickup.x, pickup.y, `rgb(${info.color})`, 14, 0.24);
 }
 
 function breakShield() {
@@ -2612,7 +2780,7 @@ function drawPowerupHud() {
 
     items.forEach((item, index) => {
         const x = 8;
-        const y = 8 + index * 28;
+        const y = 48 + index * 28;
         const w = 86;
         const h = 22;
 
@@ -2645,6 +2813,7 @@ function drawPowerupHud() {
 
 function update(delta) {
     tickPowerups(delta);
+    updateEffects(delta);
 
     // Câmera lenta: o mundo anda mais devagar (a duração do efeito é em tempo real).
     if (powerups.slow > 0) delta *= SLOW_FACTOR;
@@ -2679,11 +2848,28 @@ function update(delta) {
             pipe.coinY = (pipe.top + pipe.bottom) / 2;
 
             if (!pipe.coinCollected) {
-                const coinX = pipe.x + PIPE_WIDTH / 2;
-                // Com o ímã ativo, a moeda é atraída de mais longe.
                 const magnet = powerups.magnet > 0;
-                const closeX = Math.abs(bird.x - coinX) < CAT_HALF_WIDTH + (magnet ? 120 : 11);
-                const closeY = Math.abs(bird.y - pipe.coinY) < CAT_HALF_HEIGHT + (magnet ? 140 : 11);
+
+                pipe.pullX = pipe.pullX || 0;
+                pipe.pullY = pipe.pullY || 0;
+
+                let coinX = pipe.x + PIPE_WIDTH / 2 + pipe.pullX;
+                let coinY = pipe.coinY + pipe.pullY;
+
+                // Com o ímã ativo, a moeda voa em direção ao gato deixando um rastro.
+                if (magnet && Math.hypot(bird.x - coinX, bird.y - coinY) < 200) {
+                    const pull = Math.min(1, delta * 0.011);
+
+                    pipe.pullX += (bird.x - coinX) * pull;
+                    pipe.pullY += (bird.y - coinY) * pull;
+                    coinX = pipe.x + PIPE_WIDTH / 2 + pipe.pullX;
+                    coinY = pipe.coinY + pipe.pullY;
+
+                    if (Math.random() < 0.7) addSparks(coinX, coinY, "#ffe58a", 1, 0.05);
+                }
+
+                const closeX = Math.abs(bird.x - coinX) < CAT_HALF_WIDTH + 11;
+                const closeY = Math.abs(bird.y - coinY) < CAT_HALF_HEIGHT + 11;
 
                 if (closeX && closeY) {
                     const reward = magnet ? 20 : 10;
@@ -2694,6 +2880,7 @@ function update(delta) {
                     showToast(`Moeda especial! +${reward} moedas 🪙`);
                     playScoreSound();
                     vibrate(25);
+                    burstCoin(coinX, coinY, reward);
                 }
             }
         }
@@ -2707,6 +2894,11 @@ function update(delta) {
             earnCoin(powerups.magnet > 0 ? 2 : 1);
             playScoreSound();
             vibrate(12);
+
+            if (powerups.magnet > 0) {
+                addFloatingText(bird.x + 30, bird.y - 24, "+2 🪙", "#ffd45a");
+                addSparks(bird.x + 18, bird.y - 10, "#ffd45a", 6, 0.16);
+            }
 
             scoreElement.textContent = score;
 
@@ -5789,8 +5981,8 @@ function drawPipe(pipe) {
     if (style.live) style.live(ctx, pipe, x, elapsed);
 
     if (pipe.special && !pipe.coinCollected) {
-        const coinX = pipe.x + PIPE_WIDTH / 2;
-        const coinY = (pipe.top + pipe.bottom) / 2;
+        const coinX = pipe.x + PIPE_WIDTH / 2 + (pipe.pullX || 0);
+        const coinY = (pipe.top + pipe.bottom) / 2 + (pipe.pullY || 0);
 
         ctx.save();
         ctx.font = "24px Segoe UI Emoji, sans-serif";
@@ -6186,6 +6378,10 @@ function animateMenuFlight(timestamp) {
 }
 
 function draw() {
+    const mode = state === "running" ? "pause" : "menu";
+
+    if (backButton.dataset.mode !== mode) backButton.dataset.mode = mode;
+
     ctx.clearRect(0, 0, GAME_W, GAME_H);
     drawBackground();
 
@@ -6203,6 +6399,7 @@ function draw() {
     drawCat();
     ctx.globalAlpha = 1;
 
+    drawEffects();
     drawPowerupEffects();
     drawPowerupHud();
 }

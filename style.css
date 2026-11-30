@@ -1433,3 +1433,149 @@ footer {
     font-size: 12.5px;
     font-weight: 700;
 }
+
+/* ---------- Tela do jogo em tela cheia ---------- */
+.game-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    background: #0a0614;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.game-panel[hidden] {
+    display: none;
+}
+
+#gameCanvas {
+    display: block;
+    flex: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    touch-action: none;
+}
+
+/* Barra do jogo por cima do cenário: pausa à esquerda, pontos no centro */
+.game-top {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 3;
+    display: block;
+    width: 100%;
+    height: 0;
+    margin: 0;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.pause-button {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    left: 14px;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 50%;
+    color: #fff;
+    background: rgba(10, 6, 24, .45);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background .2s, transform .15s;
+}
+
+.pause-button:hover {
+    background: rgba(10, 6, 24, .7);
+}
+
+.pause-button:active {
+    transform: scale(.92);
+}
+
+.pause-button[data-mode="pause"]::before {
+    content: "";
+    box-sizing: border-box;
+    width: 15px;
+    height: 17px;
+    border-left: 5px solid #fff;
+    border-right: 5px solid #fff;
+    border-radius: 1px;
+}
+
+.pause-button[data-mode="menu"]::before {
+    content: "←";
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.game-score {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    left: 0;
+    right: 0;
+    margin: 0;
+    color: rgba(255, 255, 255, .85);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+    pointer-events: none;
+}
+
+.game-score span {
+    display: block;
+}
+
+.game-score strong {
+    display: block;
+    margin: 0;
+    color: #fff;
+    font: 900 62px / 1 Georgia, "Palatino Linotype", "Book Antiqua", serif;
+    letter-spacing: 0;
+    text-shadow:
+        2px 0 #0e2a38, -2px 0 #0e2a38, 0 2px #0e2a38, 0 -2px #0e2a38,
+        1.5px 1.5px #0e2a38, -1.5px 1.5px #0e2a38, 1.5px -1.5px #0e2a38, -1.5px -1.5px #0e2a38,
+        0 4px 0 #0a1d28, 0 8px 18px rgba(0, 0, 0, .5);
+}
+
+.game-message {
+    z-index: 4;
+    top: 50%;
+    width: min(calc(100% - 32px), 380px);
+}
+
+.game-hint {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pause-button {
+        transition: none;
+    }
+}
+
+/* No fim de jogo a pontuação aparece só no cartão */
+.game-panel.is-over .game-score {
+    visibility: hidden;
+}
