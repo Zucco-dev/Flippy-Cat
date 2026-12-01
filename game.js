@@ -674,7 +674,7 @@ const ACHIEVEMENTS = [
 
     { id: "perfect_flight", category: "🐾 Habilidade", name: "Voo perfeito", description: "Passar por 5 obstáculos seguidos.", emoji: "🪽", test: p => p.consecutivePipes >= 5 },
     { id: "fearless", category: "🐾 Habilidade", name: "Sem medo", description: "Passar por 20 obstáculos seguidos.", emoji: "🦁", test: p => p.consecutivePipes >= 20 },
-    { id: "cat_reflexes", category: "🐾 Habilidade", name: "Reflexos felinos", description: "Fazer exatamente 15 pontos em uma partida.", emoji: "⚡", test: () => state === "over" && score === 15 },
+    { id: "cat_reflexes", category: "🐾 Habilidade", name: "Reflexos felinos", description: "Fazer exatamente 15 pontos em uma partida.", emoji: "⚡", test: () => state === "over" && revivesThisMatch === 0 && score === 15 },
     { id: "almost_impossible", category: "🐾 Habilidade", name: "Quase impossível", description: "Fazer 30 pontos em uma partida.", emoji: "💫", test: () => score >= 30 },
     { id: "survivor", category: "🐾 Habilidade", name: "Sobrevivente", description: "Sobreviver por 2 minutos.", emoji: "⏱️", test: p => p.bestSurvival >= 120000 },
 
@@ -684,8 +684,8 @@ const ACHIEVEMENTS = [
     { id: "marathoner", category: "🌙 Dedicação", name: "Maratonista", description: "Jogar 20 partidas em um dia.", emoji: "🏃", test: p => p.dailyMatches >= 20 },
     { id: "legendary_veteran", category: "🌙 Dedicação", name: "Veterano lendário", description: "Acumular 500 partidas.", emoji: "🏅", test: p => p.matches >= 500 },
 
-    { id: "lucky_cat", category: "✨ Secretas", name: "Sorte de gato", description: "Conseguir exatamente 3 pontos.", emoji: "🍀", secret: true, test: () => state === "over" && score === 3 },
-    { id: "magic_number", category: "✨ Secretas", name: "Número mágico", description: "Fazer exatamente 13 pontos.", emoji: "🔮", secret: true, test: () => state === "over" && score === 13 },
+    { id: "lucky_cat", category: "✨ Secretas", name: "Sorte de gato", description: "Conseguir exatamente 3 pontos.", emoji: "🍀", secret: true, test: () => state === "over" && revivesThisMatch === 0 && score === 3 },
+    { id: "magic_number", category: "✨ Secretas", name: "Número mágico", description: "Fazer exatamente 13 pontos.", emoji: "🔮", secret: true, test: () => state === "over" && revivesThisMatch === 0 && score === 13 },
     { id: "perfectionist", category: "✨ Secretas", name: "Perfeccionista", description: "Bater o próprio recorde 5 vezes.", emoji: "💎", secret: true, test: p => p.recordsBroken >= 5 },
     { id: "complete_collection", category: "✨ Secretas", name: "Coleção completa", description: "Equipar todas as skins pelo menos uma vez.", emoji: "🎭", secret: true, test: p => p.skinsUsed.length === SKINS.length },
     { id: "king_of_skies", category: "✨ Secretas", name: "Rei dos céus", description: "Alcançar 150 pontos em uma partida.", emoji: "👑", secret: true, test: () => score >= 150 }
@@ -720,6 +720,10 @@ const player = {
     selectedScenario: "forest",
     unlockedScenarios: ["forest"],
     unlockedSkins: [],
+    inventory: { shield: 0, slow: 0, magnet: 0 },
+    upgrades: { magnet: 0, slow: 0, luck: 0 },
+    shopSeenDate: "",
+    dailyDeal: null,
 
     matches: 0,
     restarts: 0,
@@ -766,7 +770,8 @@ const MAGNET_MS = 8000;
 const SHIELD_INVULN_MS = 1500;
 const SLOW_FACTOR = 0.62;
 
-let powerups = { shield: false, invuln: 0, slow: 0, magnet: 0 };
+let powerups = { shield: false, invuln: 0, slow: 0, magnet: 0, slowMax: SLOW_MS, magnetMax: MAGNET_MS };
+let revivesThisMatch = 0;
 
 // Trava os salvamentos enquanto um backup é restaurado (senão o jogo salvaria
 // o progresso antigo por cima do restaurado ao recarregar a página).
@@ -779,9 +784,51 @@ const MAX_PIPE_SHIFT = 170;
 
 const POWERUP_INFO = {
     shield: { emoji: "🛡️", color: "120,230,255", toast: "🛡️ Escudo! Aguenta uma batida." },
-    slow: { emoji: "🐢", color: "140,190,255", toast: "🐢 Câmera lenta por 6 segundos!" },
-    magnet: { emoji: "🧲", color: "255,205,80", toast: "🧲 Ímã! Moedas em dobro por 8 segundos." }
+    slow: { emoji: "🐢", color: "140,190,255", toast: "🐢 Câmera lenta!" },
+    magnet: { emoji: "🧲", color: "255,205,80", toast: "🧲 Ímã! Moedas em dobro." }
 };
+
+// Melhorias compradas na loja.
+function getSlowDuration() {
+    return SLOW_MS + player.upgrades.slow * 1500;
+}
+
+function getMagnetDuration() {
+    return MAGNET_MS + player.upgrades.magnet * 2000;
+}
+
+function getPickupChance() {
+    return 0.4 + player.upgrades.luck * 0.08;
+}
+
+// Itens comprados na loja entram em ação no começo da partida.
+function applyStartingItems() {
+    const used = [];
+
+    ["shield", "slow", "magnet"].forEach(type => {
+        if (player.inventory[type] > 0) {
+            player.inventory[type]--;
+            used.push(type);
+        }
+    });
+
+    if (!used.length) return;
+
+    if (used.includes("shield")) powerups.shield = true;
+
+    if (used.includes("slow")) {
+        powerups.slowMax = getSlowDuration();
+        powerups.slow = powerups.slowMax;
+    }
+
+    if (used.includes("magnet")) {
+        powerups.magnetMax = getMagnetDuration();
+        powerups.magnet = powerups.magnetMax;
+    }
+
+    savePlayer();
+    showToast(`Itens iniciais ativados: ${used.map(type => POWERUP_INFO[type].emoji).join(" ")}`);
+}
 
 // Vibração (celulares que suportam).
 let vibrationEnabled = localStorage.getItem("flippyCatVibration") !== "false";
@@ -797,7 +844,7 @@ function vibrate(pattern) {
 }
 
 function resetPowerups() {
-    powerups = { shield: false, invuln: 0, slow: 0, magnet: 0 };
+    powerups = { shield: false, invuln: 0, slow: 0, magnet: 0, slowMax: SLOW_MS, magnetMax: MAGNET_MS };
     pickups = [];
     pipesSincePickup = 0;
     lastPipeTop = null;
@@ -992,6 +1039,33 @@ function loadPlayer() {
                 ))]
                 : [];
 
+            // Itens e melhorias da loja.
+            const savedItems = data.inventory && typeof data.inventory === "object" ? data.inventory : {};
+            const savedUpgrades = data.upgrades && typeof data.upgrades === "object" ? data.upgrades : {};
+
+            player.inventory = {
+                shield: Math.min(99, Math.floor(validNumber(savedItems.shield))),
+                slow: Math.min(99, Math.floor(validNumber(savedItems.slow))),
+                magnet: Math.min(99, Math.floor(validNumber(savedItems.magnet)))
+            };
+
+            player.upgrades = {
+                magnet: Math.min(3, Math.floor(validNumber(savedUpgrades.magnet))),
+                slow: Math.min(3, Math.floor(validNumber(savedUpgrades.slow))),
+                luck: Math.min(3, Math.floor(validNumber(savedUpgrades.luck)))
+            };
+
+            player.shopSeenDate = typeof data.shopSeenDate === "string" ? data.shopSeenDate.slice(0, 10) : "";
+
+            const deal = data.dailyDeal;
+
+            player.dailyDeal = deal && typeof deal === "object" &&
+                typeof deal.date === "string" &&
+                (deal.type === "skin" || deal.type === "scenario") &&
+                typeof deal.id === "string"
+                ? { date: deal.date.slice(0, 10), type: deal.type, id: deal.id.slice(0, 30), bought: deal.bought === true }
+                : null;
+
             player.skinsUsed = Array.isArray(data.skinsUsed)
                 ? [...new Set(data.skinsUsed.filter(id =>
                     SKINS.some(s => s.id === id)
@@ -1096,6 +1170,7 @@ function updateShopHints() {
         scenario.price && !player.unlockedScenarios.includes(scenario.id) && player.coins >= scenario.price
     );
 
+    if (shopButton) shopButton.classList.toggle("has-hint", player.shopSeenDate !== getLocalDateKey());
     if (skinsButton) skinsButton.classList.toggle("has-hint", canBuySkin);
     if (scenariosButton) scenariosButton.classList.toggle("has-hint", canBuyScenario);
 }
@@ -1966,6 +2041,352 @@ function claimDailyMission(mission) {
 // ========================================
 
 // ========================================
+// LOJA
+// ========================================
+
+const shopButton = $("shopButton");
+const shopPanel = $("shopPanel");
+const closeShopButton = $("closeShop");
+const shopContent = $("shopContent");
+const shopBalance = $("shopBalance");
+
+const SHOP_ITEMS = [
+    { type: "shield", name: "Escudo inicial", emoji: "🛡️", price: 60, description: "Começa a próxima partida protegido: aguenta uma batida." },
+    { type: "slow", name: "Câmera lenta inicial", emoji: "🐢", price: 40, description: "Começa a próxima partida em câmera lenta." },
+    { type: "magnet", name: "Ímã inicial", emoji: "🧲", price: 50, description: "Começa a próxima partida com o ímã de moedas ativo." }
+];
+
+const SHOP_UPGRADES = [
+    {
+        id: "magnet", name: "Ímã duradouro", emoji: "🧲", prices: [150, 300, 600],
+        describe: level => `O ímã dura ${8 + level * 2} segundos`
+    },
+    {
+        id: "slow", name: "Câmera lenta longa", emoji: "🐢", prices: [120, 250, 500],
+        describe: level => `A câmera lenta dura ${6 + level * 1.5} segundos`
+    },
+    {
+        id: "luck", name: "Sorte de gato", emoji: "🍀", prices: [200, 400, 800],
+        describe: level => `Itens aparecem ${40 + level * 8}% das vezes`
+    }
+];
+
+const MYSTERY_BOX_PRICE = 150;
+const DEAL_DISCOUNT = 0.7;
+
+function dealOwned(deal) {
+    return deal.type === "skin"
+        ? player.unlockedSkins.includes(deal.id)
+        : player.unlockedScenarios.includes(deal.id);
+}
+
+function dealItem(deal) {
+    return deal.type === "skin"
+        ? SKINS.find(skin => skin.id === deal.id)
+        : SCENARIOS.find(scenario => scenario.id === deal.id);
+}
+
+function dealPrice(item) {
+    return Math.max(5, Math.round((item.price * DEAL_DISCOUNT) / 5) * 5);
+}
+
+// Uma oferta por dia: um item com desconto, sorteado a partir da data.
+function getDailyDeal() {
+    const today = getLocalDateKey();
+    const current = player.dailyDeal;
+
+    if (current && current.date === today && dealItem(current) && (current.bought || !dealOwned(current))) {
+        return current;
+    }
+
+    const pool = [
+        ...SKINS.filter(skin => skin.price && !player.unlockedSkins.includes(skin.id))
+            .map(skin => ({ type: "skin", id: skin.id })),
+        ...SCENARIOS.filter(scenario => scenario.price && !player.unlockedScenarios.includes(scenario.id))
+            .map(scenario => ({ type: "scenario", id: scenario.id }))
+    ];
+
+    if (!pool.length) return null;
+
+    const seed = Number(today.replaceAll("-", ""));
+    const pick = pool[seed % pool.length];
+
+    player.dailyDeal = { date: today, type: pick.type, id: pick.id, bought: false };
+    savePlayer();
+
+    return player.dailyDeal;
+}
+
+function timeUntilMidnight() {
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const minutes = Math.max(1, Math.floor((midnight - now) / 60000));
+
+    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min`;
+}
+
+function buyDailyDeal() {
+    const deal = getDailyDeal();
+
+    if (!deal || deal.bought) return;
+
+    const item = dealItem(deal);
+    const price = dealPrice(item);
+
+    if (player.coins < price) {
+        showToast(`Você precisa de mais ${price - player.coins} moedas! 🪙`);
+        return;
+    }
+
+    player.coins -= price;
+
+    if (deal.type === "skin") player.unlockedSkins.push(deal.id);
+    else player.unlockedScenarios.push(deal.id);
+
+    deal.bought = true;
+
+    savePlayer();
+    updateCoinsDisplay();
+    renderSkins();
+    renderScenarios();
+    renderShop();
+    showToast(`${item.name} comprado com desconto! 🎉`);
+    vibrate([20, 30, 20]);
+}
+
+function buyShopItem(item) {
+    if (player.coins < item.price) {
+        showToast(`Você precisa de mais ${item.price - player.coins} moedas! 🪙`);
+        return;
+    }
+
+    player.coins -= item.price;
+    player.inventory[item.type]++;
+
+    savePlayer();
+    updateCoinsDisplay();
+    renderShop();
+    showToast(`${item.emoji} ${item.name} guardado! Será usado na próxima partida.`);
+}
+
+function buyUpgrade(upgrade) {
+    const level = player.upgrades[upgrade.id];
+
+    if (level >= upgrade.prices.length) return;
+
+    const price = upgrade.prices[level];
+
+    if (player.coins < price) {
+        showToast(`Você precisa de mais ${price - player.coins} moedas! 🪙`);
+        return;
+    }
+
+    player.coins -= price;
+    player.upgrades[upgrade.id]++;
+
+    savePlayer();
+    updateCoinsDisplay();
+    renderShop();
+    showToast(`${upgrade.emoji} ${upgrade.name} nível ${level + 1}! ${upgrade.describe(level + 1)}.`);
+    vibrate([20, 30, 20]);
+}
+
+function openMysteryBox() {
+    if (player.coins < MYSTERY_BOX_PRICE) {
+        showToast(`Você precisa de mais ${MYSTERY_BOX_PRICE - player.coins} moedas! 🪙`);
+        return;
+    }
+
+    player.coins -= MYSTERY_BOX_PRICE;
+
+    const roll = Math.random();
+    let reward;
+
+    if (roll < 0.55) {
+        const amount = 40 + Math.floor(Math.random() * 101);
+
+        player.coins += amount;
+        reward = { emoji: "🪙", text: `${amount} moedas` };
+    } else if (roll < 0.85) {
+        const item = SHOP_ITEMS[Math.floor(Math.random() * SHOP_ITEMS.length)];
+
+        player.inventory[item.type]++;
+        reward = { emoji: item.emoji, text: `${item.name} (1 unidade)` };
+    } else if (roll < 0.93) {
+        const pool = SKINS.filter(skin => skin.price && !player.unlockedSkins.includes(skin.id));
+
+        if (pool.length) {
+            const skin = pool[Math.floor(Math.random() * pool.length)];
+
+            player.unlockedSkins.push(skin.id);
+            reward = { emoji: skin.emoji, text: `Skin ${skin.name}!` };
+            renderSkins();
+        } else {
+            player.coins += 150;
+            reward = { emoji: "🪙", text: "150 moedas" };
+        }
+    } else {
+        player.coins += 300;
+        reward = { emoji: "💎", text: "Prêmio máximo: 300 moedas!" };
+    }
+
+    savePlayer();
+    updateCoinsDisplay();
+    renderShop(reward);
+    vibrate([25, 40, 25, 40, 60]);
+}
+
+function makeShopButton(label, onClick, disabled = false) {
+    const button = makeElement("button", "shop-buy", label);
+
+    button.type = "button";
+    button.disabled = disabled;
+    button.addEventListener("click", onClick);
+
+    return button;
+}
+
+function makeShopRow(emoji, title, lines, button) {
+    const row = makeElement("div", "shop-row");
+    const icon = makeElement("div", "shop-icon", emoji);
+    const info = makeElement("div", "shop-info");
+
+    info.append(makeElement("strong", "", title));
+    lines.forEach(line => info.append(makeElement("small", "", line)));
+    row.append(icon, info, button);
+
+    return row;
+}
+
+function renderShop(reward = null) {
+    shopContent.innerHTML = "";
+    shopBalance.textContent = `🪙 ${player.coins} moedas`;
+
+    // Prêmio da caixa surpresa.
+    if (reward) {
+        const reveal = makeElement("div", "shop-reveal");
+
+        reveal.append(
+            makeElement("div", "shop-reveal-emoji", reward.emoji),
+            makeElement("strong", "", "Você ganhou:"),
+            makeElement("span", "", reward.text)
+        );
+        shopContent.append(reveal);
+    }
+
+    // Oferta do dia.
+    const deal = getDailyDeal();
+
+    if (deal) {
+        const item = dealItem(deal);
+        const price = dealPrice(item);
+        const section = makeElement("div", "shop-section");
+        const heading = makeElement("h3", "", "🔥 Oferta do dia");
+
+        heading.append(makeElement("span", "shop-timer", `muda em ${timeUntilMidnight()}`));
+        section.append(heading);
+
+        const kind = deal.type === "skin" ? "Skin" : "Cenário";
+        const button = deal.bought
+            ? makeShopButton("COMPRADO ✓", () => {}, true)
+            : makeShopButton(`🪙 ${price}`, buyDailyDeal, player.coins < price);
+
+        const row = makeShopRow(
+            item.emoji,
+            `${kind}: ${item.name}`,
+            deal.bought ? ["Você já aproveitou a oferta de hoje."] : [`De 🪙 ${item.price} por 🪙 ${price}`],
+            button
+        );
+
+        row.classList.add("shop-deal");
+
+        if (!deal.bought) row.append(makeElement("span", "shop-tag", "-30%"));
+
+        section.append(row);
+        shopContent.append(section);
+    }
+
+    // Itens para a próxima partida.
+    const items = makeElement("div", "shop-section");
+
+    items.append(makeElement("h3", "", "🎒 Itens para a próxima partida"));
+
+    SHOP_ITEMS.forEach(item => {
+        items.append(makeShopRow(
+            item.emoji,
+            item.name,
+            [item.description, `Você tem: ${player.inventory[item.type]}`],
+            makeShopButton(`🪙 ${item.price}`, () => buyShopItem(item), player.coins < item.price)
+        ));
+    });
+
+    shopContent.append(items);
+
+    // Melhorias permanentes.
+    const upgrades = makeElement("div", "shop-section");
+
+    upgrades.append(makeElement("h3", "", "⚡ Melhorias permanentes"));
+
+    SHOP_UPGRADES.forEach(upgrade => {
+        const level = player.upgrades[upgrade.id];
+        const maxed = level >= upgrade.prices.length;
+        const pips = "●".repeat(level) + "○".repeat(upgrade.prices.length - level);
+        const price = maxed ? 0 : upgrade.prices[level];
+        const next = maxed ? "Nível máximo!" : `Próximo: ${upgrade.describe(level + 1)}`;
+
+        upgrades.append(makeShopRow(
+            upgrade.emoji,
+            `${upgrade.name}  ${pips}`,
+            [upgrade.describe(level), next],
+            maxed
+                ? makeShopButton("MÁXIMO", () => {}, true)
+                : makeShopButton(`🪙 ${price}`, () => buyUpgrade(upgrade), player.coins < price)
+        ));
+    });
+
+    shopContent.append(upgrades);
+
+    // Caixa surpresa.
+    const box = makeElement("div", "shop-section");
+
+    box.append(makeElement("h3", "", "🎁 Caixa surpresa"));
+    box.append(makeShopRow(
+        "🎁",
+        "Caixa surpresa",
+        ["Moedas, itens ou até uma skin rara!"],
+        makeShopButton(`🪙 ${MYSTERY_BOX_PRICE}`, openMysteryBox, player.coins < MYSTERY_BOX_PRICE)
+    ));
+    shopContent.append(box);
+
+    // Dica sobre a segunda chance.
+    shopContent.append(makeElement("p", "shop-note",
+        "💖 Dica: ao perder com 3 pontos ou mais, você pode gastar moedas para continuar a partida."));
+}
+
+function openShop() {
+    menu.hidden = true;
+    skinsPanel.hidden = true;
+    scenariosPanel.hidden = true;
+    achievementsPanel.hidden = true;
+    dailyLoginPanel.hidden = true;
+    missionsPanel.hidden = true;
+    shopPanel.hidden = false;
+
+    player.shopSeenDate = getLocalDateKey();
+    savePlayer();
+    updateShopHints();
+    renderShop();
+}
+
+function closeShop() {
+    shopPanel.hidden = true;
+    menu.hidden = false;
+}
+
+shopButton.addEventListener("click", openShop);
+closeShopButton.addEventListener("click", closeShop);
+
+// ========================================
 // AJUSTES E BACKUP DO PROGRESSO
 // ========================================
 
@@ -2235,6 +2656,49 @@ function makeElement(tag, className, text) {
     return element;
 }
 
+// Segunda chance: continua a partida gastando moedas (custo dobra a cada uso).
+function getReviveCost() {
+    return Math.min(320, 40 * Math.pow(2, revivesThisMatch));
+}
+
+function reviveGame() {
+    if (state !== "over") return;
+
+    const cost = getReviveCost();
+
+    if (player.coins < cost) {
+        showToast(`Você precisa de mais ${cost - player.coins} moedas! 🪙`);
+        return;
+    }
+
+    player.coins -= cost;
+    revivesThisMatch++;
+    updateCoinsDisplay();
+    savePlayer();
+
+    // Coloca o gato no meio do próximo vão e dá uma proteção temporária.
+    const ahead = pipes
+        .filter(pipe => pipe.x + PIPE_WIDTH > bird.x - CAT_HALF_WIDTH)
+        .sort((a, b) => a.x - b.x)[0];
+
+    bird.y = ahead ? (ahead.top + ahead.bottom) / 2 : GAME_H * 0.45;
+    bird.velocity = FLAP_FORCE;
+    bird.rotation = 0;
+    powerups.invuln = 2200;
+    effects = [];
+
+    stopGame();
+    hideGameMessage();
+
+    state = "running";
+    lastTime = 0;
+    physicsAccumulator = 0;
+    animationId = requestAnimationFrame(gameLoop);
+
+    showToast("💖 Segunda chance! Boa sorte!");
+    vibrate([30, 30, 30]);
+}
+
 // Tela de fim de jogo: só os botões recomeçam o jogo ou voltam ao menu.
 function showGameOverMessage() {
     gameMessage.innerHTML = "";
@@ -2287,7 +2751,21 @@ function showGameOverMessage() {
         gameMessage.append(makeElement("div", "over-reward", "📋 Missão concluída! Resgate no menu."));
     }
 
-    gameMessage.append(tip, playAgain, menuButton);
+    gameMessage.append(tip);
+
+    const reviveCost = getReviveCost();
+
+    if (score >= 3 && player.coins >= reviveCost) {
+        const reviveButton = makeElement("button", "revive-button", `💖 CONTINUAR · 🪙 ${reviveCost}`);
+        reviveButton.type = "button";
+        reviveButton.addEventListener("click", event => {
+            event.stopPropagation();
+            reviveGame();
+        });
+        gameMessage.append(reviveButton);
+    }
+
+    gameMessage.append(playAgain, menuButton);
     gameMessage.hidden = false;
 
     animateCount(scoreValue, score);
@@ -2485,10 +2963,12 @@ function startGame() {
     pipesUntilSpecial = 0;
     pipes = [];
     resetPowerups();
+    applyStartingItems();
     currentPipeSpeed = PIPE_SPEED;
     player.consecutivePipes = 0;
     recordBeatenThisMatch = false;
     matchCoins = 0;
+    revivesThisMatch = 0;
 
     bird = {
         x: GAME_W * 0.28,
@@ -2577,7 +3057,10 @@ document.addEventListener("visibilitychange", () => {
 // Garante que nada se perde se o navegador fechar a página no meio da partida.
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) savePlayer();
-    else updateRewardBadges();
+    else {
+        updateRewardBadges();
+        updateShopHints();
+    }
 });
 
 window.addEventListener("pagehide", savePlayer);
@@ -2632,7 +3115,7 @@ function createPipe() {
     // Às vezes um item aparece no meio do vão de um cano comum.
     pipesSincePickup++;
 
-    if (!isSpecial && score >= 2 && pipesSincePickup >= 4 && Math.random() < 0.4) {
+    if (!isSpecial && score >= 2 && pipesSincePickup >= 4 && Math.random() < getPickupChance()) {
         const types = Object.keys(POWERUP_INFO).filter(type => type !== "shield" || !powerups.shield);
 
         pickups.push({
@@ -2652,11 +3135,23 @@ function createPipe() {
 function collectPickup(pickup) {
     const info = POWERUP_INFO[pickup.type];
 
-    if (pickup.type === "shield") powerups.shield = true;
-    if (pickup.type === "slow") powerups.slow = SLOW_MS;
-    if (pickup.type === "magnet") powerups.magnet = MAGNET_MS;
+    let toast = info.toast;
 
-    showToast(info.toast);
+    if (pickup.type === "shield") powerups.shield = true;
+
+    if (pickup.type === "slow") {
+        powerups.slowMax = getSlowDuration();
+        powerups.slow = powerups.slowMax;
+        toast = `🐢 Câmera lenta por ${Math.round(powerups.slowMax / 100) / 10} segundos!`;
+    }
+
+    if (pickup.type === "magnet") {
+        powerups.magnetMax = getMagnetDuration();
+        powerups.magnet = powerups.magnetMax;
+        toast = `🧲 Ímã! Moedas em dobro por ${Math.round(powerups.magnetMax / 100) / 10} segundos.`;
+    }
+
+    showToast(toast);
     playPowerupSound();
     vibrate([20, 30, 20]);
 
@@ -2775,8 +3270,8 @@ function drawPowerupHud() {
     const items = [];
 
     if (powerups.shield) items.push({ info: POWERUP_INFO.shield, fraction: 1 });
-    if (powerups.slow > 0) items.push({ info: POWERUP_INFO.slow, fraction: powerups.slow / SLOW_MS });
-    if (powerups.magnet > 0) items.push({ info: POWERUP_INFO.magnet, fraction: powerups.magnet / MAGNET_MS });
+    if (powerups.slow > 0) items.push({ info: POWERUP_INFO.slow, fraction: powerups.slow / (powerups.slowMax || SLOW_MS) });
+    if (powerups.magnet > 0) items.push({ info: POWERUP_INFO.magnet, fraction: powerups.magnet / (powerups.magnetMax || MAGNET_MS) });
 
     items.forEach((item, index) => {
         const x = 8;
@@ -5281,7 +5776,13 @@ function getSceneryTile(scenario, index, layer, W, H, horizon, pr) {
     return tile;
 }
 
-function renderScenery(t, scenario, W, H, horizon, time, scroll) {
+const SCENE_DESIGN_H = 520;
+
+// fill = true (jogo em tela cheia): o cenário é desenhado numa altura fixa de
+// 520 e ampliado para preencher a tela toda, então o céu, a lua, as ondas etc.
+// ficam no lugar certo em qualquer formato de celular.
+// fill = false (menu): o cenário fica alinhado ao horizonte.
+function renderScenery(t, scenario, W, H, horizon, time, scroll, fill = false) {
     const layers = SCENERY_DEFS[scenario.decoration] || SCENERY_DEFS.forest;
     const transform = t.getTransform ? t.getTransform() : null;
     const pr = Math.max(1, Math.round(transform ? transform.a : 1));
@@ -5292,27 +5793,42 @@ function renderScenery(t, scenario, W, H, horizon, time, scroll) {
     t.fillStyle = sky;
     t.fillRect(0, 0, W, H);
 
-    // Em telas muito altas (menu) o cenário mantém proporções agradáveis
-    // e fica alinhado ao horizonte; o céu continua acima dele.
-    const S = Math.min(H, W * 1.45);
-    const sceneHorizon = S - 12;
-    const dy = Math.round((horizon - sceneHorizon) * pr) / pr;
+    let zoom = 1;
+    let sceneW = W;
+    let sceneH;
+    let sceneHorizon;
 
     t.save();
-    t.translate(0, dy);
+
+    if (fill) {
+        zoom = H / SCENE_DESIGN_H;
+        sceneW = W / zoom;
+        sceneH = SCENE_DESIGN_H;
+        sceneHorizon = horizon / zoom;
+        t.scale(zoom, zoom);
+    } else {
+        // Em telas muito altas o cenário mantém proporções agradáveis e fica
+        // alinhado ao horizonte; o céu continua acima dele.
+        sceneH = Math.min(H, W * 1.45);
+        sceneHorizon = sceneH - 12;
+        t.translate(0, Math.round((horizon - sceneHorizon) * pr) / pr);
+    }
+
+    const tilePr = Math.min(4, Math.max(1, Math.round(pr * zoom)));
+    const sceneScroll = scroll / zoom;
 
     layers.forEach((layer, index) => {
         if (layer.live) {
-            layer.live(t, W, S, sceneHorizon, time, scroll);
+            layer.live(t, sceneW, sceneH, sceneHorizon, time, sceneScroll);
             return;
         }
 
-        const tile = getSceneryTile(scenario, index, layer, W, S, sceneHorizon, pr);
-        const offset = (((scroll * layer.speed) % W) + W) % W;
-        const x1 = Math.round(-offset * pr) / pr;
-        const x2 = Math.round((W - offset) * pr) / pr;
-        const w = tile.canvas.width / pr;
-        const h = tile.canvas.height / pr;
+        const tile = getSceneryTile(scenario, index, layer, sceneW, sceneH, sceneHorizon, tilePr);
+        const offset = (((sceneScroll * layer.speed) % sceneW) + sceneW) % sceneW;
+        const x1 = Math.round(-offset * tilePr) / tilePr;
+        const x2 = Math.round((sceneW - offset) * tilePr) / tilePr;
+        const w = tile.canvas.width / tilePr;
+        const h = tile.canvas.height / tilePr;
 
         t.drawImage(tile.canvas, x1, tile.y0, w, h);
         t.drawImage(tile.canvas, x2, tile.y0, w, h);
@@ -5325,7 +5841,7 @@ function drawBackground() {
     const scenario = getCurrentScenario();
     const horizon = GAME_H - 12;
 
-    renderScenery(ctx, scenario, GAME_W, GAME_H, horizon, elapsed, elapsed * 0.025);
+    renderScenery(ctx, scenario, GAME_W, GAME_H, horizon, elapsed, elapsed * 0.025, true);
 
     ctx.fillStyle = scenario.ground;
     ctx.fillRect(0, horizon, GAME_W, 12);

@@ -1579,3 +1579,199 @@ footer {
 .game-panel.is-over .game-score {
     visibility: hidden;
 }
+
+/* ---------- Loja ---------- */
+.shop-balance {
+    width: fit-content;
+    margin: 0 auto 14px;
+    padding: 7px 16px;
+    border: 1px solid #c69a4a;
+    border-radius: 999px;
+    color: #ffe6a8;
+    font-weight: 900;
+    background: #140d24d9;
+}
+
+.shop-section {
+    margin-bottom: 14px;
+    padding: 14px;
+    border: 1px solid #4a3270;
+    border-radius: 16px;
+    background: #0f0a1c99;
+}
+
+.shop-section h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 0 0 10px;
+    font-size: 15px;
+}
+
+.shop-timer {
+    color: #ffd98a;
+    font-size: 11.5px;
+    font-weight: 800;
+}
+
+.shop-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+}
+
+.shop-row + .shop-row {
+    border-top: 1px solid #ffffff14;
+}
+
+.shop-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    font-size: 24px;
+    background: #ffffff12;
+}
+
+.shop-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.shop-info strong {
+    font-size: 14px;
+}
+
+.shop-info small {
+    color: #bda4e6;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.shop-buy {
+    flex: none;
+    min-width: 78px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 12px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 900;
+    background: linear-gradient(145deg, #a66bff, #7b3fe0);
+    box-shadow: 0 3px 0 #4b229b;
+    cursor: pointer;
+    transition: transform .15s;
+}
+
+.shop-buy:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #4b229b;
+}
+
+.shop-buy:disabled {
+    color: #ffffff88;
+    background: #ffffff14;
+    box-shadow: none;
+    cursor: default;
+}
+
+.shop-deal {
+    padding: 12px;
+    border: 1px solid #c69a4a;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #3a2a0f55, #1b123055);
+}
+
+.shop-tag {
+    position: absolute;
+    top: -9px;
+    right: 8px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    color: #3a2300;
+    font-size: 11px;
+    font-weight: 900;
+    background: #ffd45a;
+}
+
+.shop-reveal {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 14px;
+    padding: 16px;
+    border: 1px solid #ffd45a;
+    border-radius: 16px;
+    text-align: center;
+    background: #ffd45a1f;
+    animation: revealPop .5s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+
+.shop-reveal-emoji {
+    font-size: 46px;
+    line-height: 1;
+}
+
+.shop-reveal span {
+    color: #ffe6a8;
+    font-size: 17px;
+    font-weight: 900;
+}
+
+@keyframes revealPop {
+    from { opacity: 0; transform: scale(.7); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.shop-note {
+    margin: 4px 0 0;
+    color: #bda4e6;
+    font-size: 12.5px;
+    text-align: center;
+}
+
+/* Botão de segunda chance (fim de jogo) */
+.revive-button {
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 14px;
+    border: 1px solid #ffe08a;
+    border-radius: 14px;
+    color: #3a2300;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 900;
+    background: linear-gradient(180deg, #ffe08a, #f2a93b);
+    box-shadow: 0 4px 0 #a86a12;
+    cursor: pointer;
+}
+
+.revive-button:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #a86a12;
+}
+
+/* Quatro itens na barra de baixo cabem em telas estreitas */
+@media (max-width: 400px) {
+    #menu .menu-nav .nav-label {
+        font-size: 9.5px;
+        letter-spacing: .2px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shop-reveal {
+        animation: none;
+    }
+}

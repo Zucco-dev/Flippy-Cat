@@ -528,7 +528,7 @@
             transform: scale(.94);
         }
 
-        /* Parte de baixo uniforme: JOGAR e as três abas com a mesma largura, borda e espaçamento */
+        /* Parte de baixo uniforme: JOGAR e as quatro abas com a mesma largura, borda e espaçamento */
         #menu > .play-button,
         #menu > .menu-nav {
             box-sizing: border-box;
@@ -586,8 +586,8 @@
 
         .menu-nav {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
             margin-top: 12px;
             margin-bottom: max(4px, env(safe-area-inset-bottom, 0px));
             padding: 0;
@@ -604,10 +604,10 @@
             align-items: center;
             justify-content: center;
             gap: 5px;
-            height: 76px;
-            padding: 0 4px;
+            height: 72px;
+            padding: 0 2px;
             border: 1px solid rgba(255, 255, 255, .16);
-            border-radius: 20px;
+            border-radius: 18px;
             color: #e4d3ff;
             font-family: inherit;
             background: rgba(15, 10, 28, .62);
@@ -628,24 +628,33 @@
             box-shadow: 0 1px 0 rgba(0, 0, 0, .35);
         }
 
+        /* A Loja fica no canto esquerdo, com um toque dourado */
+        .nav-shop {
+            border-color: rgba(255, 214, 120, .5);
+        }
+
+        .nav-shop .nav-label {
+            color: #ffe2a1;
+        }
+
         .nav-icon {
-            font-size: 28px;
+            font-size: 26px;
             line-height: 1;
             filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .55));
         }
 
         .nav-label {
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 900;
-            letter-spacing: .8px;
+            letter-spacing: .4px;
         }
 
         /* Pontinho dourado: dá para comprar algo novo com suas moedas */
         .nav-button.has-hint::after {
             content: "";
             position: absolute;
-            top: 9px;
-            right: 11px;
+            top: 7px;
+            right: 7px;
             width: 10px;
             height: 10px;
             border-radius: 50%;
@@ -779,6 +788,11 @@
             </button>
 
             <nav class="menu-nav" aria-label="Menu principal">
+                <button id="shopButton" class="nav-button nav-shop" type="button">
+                    <span class="nav-icon">🛒</span>
+                    <span class="nav-label">LOJA</span>
+                </button>
+
                 <button id="skinsButton" class="nav-button" type="button">
                     <span class="nav-icon">🐾</span>
                     <span class="nav-label">SKINS</span>
@@ -842,6 +856,17 @@
 
             <div class="achievement-list" id="achievementList"></div>
 
+        </section>
+
+        <section class="missions-panel shop-panel" id="shopPanel" hidden>
+            <div class="missions-header">
+                <h2>🛒 LOJA</h2>
+                <button id="closeShop" class="close-button" type="button">✕</button>
+            </div>
+
+            <div class="shop-balance" id="shopBalance">🪙 0 moedas</div>
+
+            <div id="shopContent"></div>
         </section>
 
         <section class="missions-panel settings-panel" id="settingsPanel" hidden>
