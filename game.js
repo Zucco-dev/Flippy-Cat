@@ -527,6 +527,56 @@ const SKINS = [
 // CENÁRIOS
 // ========================================
 
+// ---------- Modos de jogo: Zen e Desafio do dia ----------
+
+const ZEN_SPEED = 0.085;       // o cenário passa devagar
+const ZEN_GRAVITY = 0.00052;   // gravidade suave
+const ZEN_FLAP = -0.27;        // pulo mais calmo
+const ZEN_MAX_FALL = 0.26;
+const ZEN_DAILY_CAP = 30;      // moedas que o Zen rende por dia
+
+// Cada desafio muda uma regra do jogo; o do dia é sorteado pela data.
+const DAILY_CHALLENGES = [
+    { id: "fast", name: "Voo veloz", emoji: "💨", description: "Os canos vêm 25% mais rápido.", goal: 15, reward: 120, mods: { speed: 1.25 } },
+    { id: "tight", name: "Vão apertado", emoji: "🎯", description: "O vão entre os canos é bem menor.", goal: 12, reward: 140, mods: { gap: -22 } },
+    { id: "feather", name: "Pena ao vento", emoji: "🪶", description: "Gravidade leve: o gato flutua.", goal: 25, reward: 100, mods: { gravity: 0.72, flap: 0.8 } },
+    { id: "nopower", name: "Sem ajuda", emoji: "🚫", description: "Nenhum power-up nem item inicial.", goal: 20, reward: 110, mods: { noPickups: true } },
+    { id: "dark", name: "Noite escura", emoji: "🔦", description: "Só dá para ver ao redor do gato.", goal: 15, reward: 150, mods: { dark: true } },
+    { id: "sprint", name: "Corrida", emoji: "🏃", description: "Canos mais juntos e mais rápidos.", goal: 18, reward: 130, mods: { spacing: 0.8, speed: 1.1 } },
+    { id: "heavy", name: "Pesadão", emoji: "🪨", description: "Gravidade forte e pulos firmes.", goal: 15, reward: 120, mods: { gravity: 1.25, flap: 1.12 } },
+    { id: "marathon", name: "Maratona", emoji: "🏁", description: "Sem regra extra: chegue longe!", goal: 40, reward: 180, mods: {} }
+];
+
+// Visual do gato vendido na loja: rastros e acessórios (um de cada tipo por vez).
+const TRAILS = [
+    { id: "sparkle", name: "Rastro de brilhos", emoji: "✨", price: 200 },
+    { id: "hearts", name: "Rastro de corações", emoji: "💖", price: 300 },
+    { id: "fire", name: "Rastro de fogo", emoji: "🔥", price: 500 },
+    { id: "rainbow", name: "Rastro de arco-íris", emoji: "🌈", price: 800 }
+];
+
+const ACCESSORIES = [
+    { id: "cap", slot: "hat", name: "Boné", emoji: "🧢", price: 150 },
+    { id: "tophat", slot: "hat", name: "Cartola", emoji: "🎩", price: 300 },
+    { id: "wizard", slot: "hat", name: "Chapéu de mago", emoji: "🧙", price: 450 },
+    { id: "crown", slot: "hat", name: "Coroa", emoji: "👑", price: 800 },
+    { id: "round", slot: "glasses", name: "Óculos redondos", emoji: "👓", price: 120 },
+    { id: "sun", slot: "glasses", name: "Óculos escuros", emoji: "🕶️", price: 250 },
+    { id: "heart", slot: "glasses", name: "Óculos de coração", emoji: "💗", price: 350 },
+    { id: "pinkbow", slot: "bow", name: "Laço rosa", emoji: "🎀", price: 100 },
+    { id: "bowtie", slot: "bow", name: "Gravata-borboleta", emoji: "🤵", price: 180 },
+    { id: "bell", slot: "bow", name: "Coleira com sininho", emoji: "🔔", price: 300 }
+];
+
+const COSMETIC_CATALOG = [
+    ...TRAILS.map(item => ({ ...item, slot: "trail" })),
+    ...ACCESSORIES
+];
+
+function findCosmetic(slot, id) {
+    return COSMETIC_CATALOG.find(item => item.slot === slot && item.id === id);
+}
+
 const SCENARIOS = [
     {
         id: "forest",
@@ -724,6 +774,10 @@ const player = {
     upgrades: { magnet: 0, slow: 0, luck: 0 },
     shopSeenDate: "",
     dailyDeal: null,
+    unlockedCosmetics: [],
+    equipped: { trail: "", hat: "", glasses: "", bow: "" },
+    zen: { date: "", coins: 0, totalSeconds: 0 },
+    challenge: { date: "", done: false, best: 0, streak: 0, lastDoneDate: "" },
 
     matches: 0,
     restarts: 0,
@@ -772,6 +826,18 @@ const SLOW_FACTOR = 0.62;
 
 let powerups = { shield: false, invuln: 0, slow: 0, magnet: 0, slowMax: SLOW_MS, magnetMax: MAGNET_MS };
 let revivesThisMatch = 0;
+let gameTrail = createTrailState();
+
+// Modo de jogo atual e regras ativas na partida.
+const DEFAULT_MODS = { gravity: 1, flap: 1, speed: 1, gap: 0, spacing: 1, noPickups: false, dark: false };
+let gameMode = localStorage.getItem("flippyCatMode");
+
+if (!["classic", "zen", "challenge"].includes(gameMode)) gameMode = "classic";
+
+let activeMods = { ...DEFAULT_MODS };
+let zenCoins = [];
+let zenTimer = 0;
+let zenSecond = -1;
 
 // Trava os salvamentos enquanto um backup é restaurado (senão o jogo salvaria
 // o progresso antigo por cima do restaurado ao recarregar a página).
@@ -803,6 +869,9 @@ function getPickupChance() {
 
 // Itens comprados na loja entram em ação no começo da partida.
 function applyStartingItems() {
+    // No Zen e no desafio "Sem ajuda" os itens ficam guardados para outra partida.
+    if (gameMode === "zen" || activeMods.noPickups) return;
+
     const used = [];
 
     ["shield", "slow", "magnet"].forEach(type => {
@@ -849,6 +918,7 @@ function resetPowerups() {
     pipesSincePickup = 0;
     lastPipeTop = null;
     effects = [];
+    gameTrail = createTrailState();
 }
 
 // ---------- Efeitos visuais ----------
@@ -959,11 +1029,11 @@ function getDifficulty() {
 }
 
 function getCurrentGap() {
-    return Math.round(PIPE_GAP - (PIPE_GAP - PIPE_GAP_MIN) * getDifficulty());
+    return Math.max(110, Math.round(PIPE_GAP - (PIPE_GAP - PIPE_GAP_MIN) * getDifficulty()) + activeMods.gap);
 }
 
 function getTargetPipeSpeed() {
-    return PIPE_SPEED + (PIPE_SPEED_MAX - PIPE_SPEED) * getDifficulty();
+    return (PIPE_SPEED + (PIPE_SPEED_MAX - PIPE_SPEED) * getDifficulty()) * activeMods.speed;
 }
 const CAT_HALF_WIDTH = 27;
 const CAT_HALF_HEIGHT = 25;
@@ -1065,6 +1135,43 @@ function loadPlayer() {
                 typeof deal.id === "string"
                 ? { date: deal.date.slice(0, 10), type: deal.type, id: deal.id.slice(0, 30), bought: deal.bought === true }
                 : null;
+
+            // Rastros e acessórios comprados e equipados.
+            player.unlockedCosmetics = Array.isArray(data.unlockedCosmetics)
+                ? [...new Set(data.unlockedCosmetics.filter(key =>
+                    typeof key === "string" && COSMETIC_CATALOG.some(item => `${item.slot}:${item.id}` === key)
+                ))]
+                : [];
+
+            const savedEquipped = data.equipped && typeof data.equipped === "object" ? data.equipped : {};
+
+            player.equipped = { trail: "", hat: "", glasses: "", bow: "" };
+
+            Object.keys(player.equipped).forEach(slot => {
+                const id = savedEquipped[slot];
+
+                if (typeof id === "string" && player.unlockedCosmetics.includes(`${slot}:${id}`)) {
+                    player.equipped[slot] = id;
+                }
+            });
+
+            // Modo Zen e desafio do dia.
+            const savedZen = data.zen && typeof data.zen === "object" ? data.zen : {};
+            const savedChallenge = data.challenge && typeof data.challenge === "object" ? data.challenge : {};
+
+            player.zen = {
+                date: typeof savedZen.date === "string" ? savedZen.date.slice(0, 10) : "",
+                coins: Math.min(ZEN_DAILY_CAP, Math.floor(validNumber(savedZen.coins))),
+                totalSeconds: Math.floor(validNumber(savedZen.totalSeconds))
+            };
+
+            player.challenge = {
+                date: typeof savedChallenge.date === "string" ? savedChallenge.date.slice(0, 10) : "",
+                done: savedChallenge.done === true,
+                best: Math.floor(validNumber(savedChallenge.best)),
+                streak: Math.min(999, Math.floor(validNumber(savedChallenge.streak))),
+                lastDoneDate: typeof savedChallenge.lastDoneDate === "string" ? savedChallenge.lastDoneDate.slice(0, 10) : ""
+            };
 
             player.skinsUsed = Array.isArray(data.skinsUsed)
                 ? [...new Set(data.skinsUsed.filter(id =>
@@ -1597,7 +1704,7 @@ function showSkinPreview(skinId) {
         previewCtx.fill();
     }
 
-    drawCatCharacter(previewCtx, 120, 91, skin, 1.05, -0.08);
+    drawCatCharacter(previewCtx, 120, 91, skin, 1.05, -0.08, player.equipped);
 
     if (!unlocked && skin.price) {
         const missing = skin.price - player.coins;
@@ -2258,6 +2365,153 @@ function makeShopRow(emoji, title, lines, button) {
     return row;
 }
 
+let shopTab = "deals";
+let shopPreview = null;
+let shopPreviewFrame = null;
+
+function buyCosmetic(item) {
+    const key = `${item.slot}:${item.id}`;
+
+    if (player.unlockedCosmetics.includes(key)) return;
+
+    if (player.coins < item.price) {
+        showToast(`Você precisa de mais ${item.price - player.coins} moedas! 🪙`);
+        return;
+    }
+
+    player.coins -= item.price;
+    player.unlockedCosmetics.push(key);
+    player.equipped[item.slot] = item.id;
+
+    if (shopPreview) shopPreview[item.slot] = item.id;
+
+    savePlayer();
+    updateCoinsDisplay();
+    renderShop();
+    showToast(`${item.emoji} ${item.name} comprado e equipado!`);
+    vibrate([20, 30, 20]);
+}
+
+function toggleCosmetic(item) {
+    const wasEquipped = player.equipped[item.slot] === item.id;
+
+    player.equipped[item.slot] = wasEquipped ? "" : item.id;
+
+    if (shopPreview) shopPreview[item.slot] = player.equipped[item.slot];
+
+    savePlayer();
+    renderShop();
+}
+
+// Toque no item para ver no gato antes de comprar.
+function previewCosmetic(item) {
+    if (!shopPreview) shopPreview = { ...player.equipped };
+
+    shopPreview[item.slot] = shopPreview[item.slot] === item.id ? player.equipped[item.slot] : item.id;
+    renderShop();
+}
+
+function startShopPreview(canvasEl) {
+    if (shopPreviewFrame) cancelAnimationFrame(shopPreviewFrame);
+
+    const g = canvasEl.getContext("2d");
+    const trail = createTrailState();
+    const scale = 1.1;
+    let last = null;
+
+    function frame(now) {
+        if (!canvasEl.isConnected || shopPanel.hidden || shopTab !== "visual") {
+            shopPreviewFrame = null;
+            return;
+        }
+
+        const dt = last === null ? 16 : Math.min(now - last, 50);
+
+        last = now;
+
+        const W = 320;
+        const H = 180;
+
+        g.setTransform(canvasEl.width / W, 0, 0, canvasEl.height / H, 0, 0);
+
+        const scenario = getCurrentScenario();
+        const sky = g.createLinearGradient(0, 0, 0, H);
+
+        sky.addColorStop(0, scenario.skyTop);
+        sky.addColorStop(1, scenario.skyBottom);
+        g.fillStyle = sky;
+        g.fillRect(0, 0, W, H);
+
+        const skin = SKINS.find(item => item.id === player.selectedSkin) || SKINS[0];
+        const cx = 205;
+        const cy = 122 + Math.sin(now / 420) * 4;
+
+        updateTrail(trail, shopPreview.trail, dt, cx - 34 * scale, cy + 6 * scale, 0.11 * (scale / 0.65), scale / 0.65);
+        drawTrail(g, trail, shopPreview.trail);
+        drawCatCharacter(g, cx, cy, skin, scale, 0, shopPreview);
+
+        shopPreviewFrame = requestAnimationFrame(frame);
+    }
+
+    shopPreviewFrame = requestAnimationFrame(frame);
+}
+
+function renderShopVisual() {
+    if (!shopPreview) shopPreview = { ...player.equipped };
+
+    const card = makeElement("div", "shop-section shop-preview-card");
+    const canvasEl = document.createElement("canvas");
+
+    canvasEl.width = 640;
+    canvasEl.height = 360;
+    canvasEl.className = "shop-preview-canvas";
+    canvasEl.setAttribute("aria-label", "Pré-visualização do gato");
+
+    card.append(canvasEl, makeElement("small", "shop-preview-hint", "Toque em um item para ver no gato antes de comprar."));
+    shopContent.append(card);
+    startShopPreview(canvasEl);
+
+    const addGroup = (title, items) => {
+        const section = makeElement("div", "shop-section");
+
+        section.append(makeElement("h3", "", title));
+
+        items.forEach(item => {
+            const key = `${item.slot}:${item.id}`;
+            const owned = player.unlockedCosmetics.includes(key);
+            const equipped = player.equipped[item.slot] === item.id;
+
+            const button = owned
+                ? makeShopButton(equipped ? "REMOVER" : "EQUIPAR", () => toggleCosmetic(item))
+                : makeShopButton(`🪙 ${item.price}`, () => buyCosmetic(item), player.coins < item.price);
+
+            if (equipped) button.classList.add("equipped");
+
+            const row = makeShopRow(
+                item.emoji,
+                item.name,
+                [owned ? (equipped ? "Equipado ✓" : "Você tem este item") : "Toque para ver no gato"],
+                button
+            );
+
+            row.classList.add("shop-tryable");
+
+            if (shopPreview[item.slot] === item.id) row.classList.add("previewing");
+
+            row.querySelector(".shop-icon").addEventListener("click", () => previewCosmetic(item));
+            row.querySelector(".shop-info").addEventListener("click", () => previewCosmetic(item));
+            section.append(row);
+        });
+
+        shopContent.append(section);
+    };
+
+    addGroup("✨ Rastros", COSMETIC_CATALOG.filter(item => item.slot === "trail"));
+    addGroup("🎩 Chapéus", COSMETIC_CATALOG.filter(item => item.slot === "hat"));
+    addGroup("🕶️ Óculos", COSMETIC_CATALOG.filter(item => item.slot === "glasses"));
+    addGroup("🎀 Laços e coleiras", COSMETIC_CATALOG.filter(item => item.slot === "bow"));
+}
+
 function renderShop(reward = null) {
     shopContent.innerHTML = "";
     shopBalance.textContent = `🪙 ${player.coins} moedas`;
@@ -2272,6 +2526,27 @@ function renderShop(reward = null) {
             makeElement("span", "", reward.text)
         );
         shopContent.append(reveal);
+    }
+
+    // Abas: ofertas e visual do gato.
+    const tabs = makeElement("div", "shop-tabs");
+
+    [["deals", "🔥 Ofertas"], ["visual", "🎨 Visual"]].forEach(([id, label]) => {
+        const tab = makeElement("button", `shop-tab${shopTab === id ? " active" : ""}`, label);
+
+        tab.type = "button";
+        tab.addEventListener("click", () => {
+            shopTab = id;
+            renderShop();
+        });
+        tabs.append(tab);
+    });
+
+    shopContent.append(tabs);
+
+    if (shopTab === "visual") {
+        renderShopVisual();
+        return;
     }
 
     // Oferta do dia.
@@ -2375,6 +2650,7 @@ function openShop() {
     player.shopSeenDate = getLocalDateKey();
     savePlayer();
     updateShopHints();
+    shopPreview = { ...player.equipped };
     renderShop();
 }
 
@@ -2704,10 +2980,12 @@ function showGameOverMessage() {
     gameMessage.innerHTML = "";
     setGameOverLook(true);
 
-    const newRecord = recordBeatenThisMatch && score > 0;
+    const challenge = gameMode === "challenge" ? getTodayChallenge() : null;
+    const challengeDone = challenge ? getChallengeState().done : false;
+    const newRecord = !challenge && recordBeatenThisMatch && score > 0;
 
-    const emoji = makeElement("div", "over-emoji", newRecord ? "🎉" : "😿");
-    const title = makeElement("h2", "", newRecord ? "Novo recorde!" : "Fim de jogo");
+    const emoji = makeElement("div", "over-emoji", challenge ? (challengeDone ? "🏆" : challenge.emoji) : newRecord ? "🎉" : "😿");
+    const title = makeElement("h2", "", challenge ? (challengeDone ? "Desafio concluído!" : challenge.name) : newRecord ? "Novo recorde!" : "Fim de jogo");
 
     const scoreBox = makeElement("div", "over-score");
     const scoreLabel = makeElement("span", "over-label", "PONTOS");
@@ -2717,14 +2995,23 @@ function showGameOverMessage() {
     const stats = makeElement("div", "over-stats");
 
     const recordStat = makeElement("div", "over-stat");
-    recordStat.append(makeElement("small", "", "RECORDE"), makeElement("b", "", `🏆 ${player.record}`));
+
+    if (challenge) {
+        recordStat.append(makeElement("small", "", "META"), makeElement("b", "", `🎯 ${challenge.goal}`));
+    } else {
+        recordStat.append(makeElement("small", "", "RECORDE"), makeElement("b", "", `🏆 ${player.record}`));
+    }
 
     const coinStat = makeElement("div", "over-stat");
     coinStat.append(makeElement("small", "", "MOEDAS"), makeElement("b", "", `🪙 +${matchCoins}`));
 
     stats.append(recordStat, coinStat);
 
-    const tip = makeElement("p", "over-tip", newRecord
+    const tip = makeElement("p", "over-tip", challenge
+        ? (challengeDone
+            ? `Meta cumprida! Melhor de hoje: ${getChallengeState().best} pontos.`
+            : `Faltaram ${Math.max(1, challenge.goal - score)} ponto(s) para a meta.`)
+        : newRecord
         ? "Você superou seu melhor resultado!"
         : score === 0
             ? "Toque para voar e passe pelos canos!"
@@ -2755,7 +3042,7 @@ function showGameOverMessage() {
 
     const reviveCost = getReviveCost();
 
-    if (score >= 3 && player.coins >= reviveCost) {
+    if (gameMode === "classic" && score >= 3 && player.coins >= reviveCost) {
         const reviveButton = makeElement("button", "revive-button", `💖 CONTINUAR · 🪙 ${reviveCost}`);
         reviveButton.type = "button";
         reviveButton.addEventListener("click", event => {
@@ -2885,8 +3172,10 @@ function resetGame() {
     pipeTimer = 0;
     pipesUntilSpecial = 0;
     pipes = [];
+    zenCoins = [];
     resetPowerups();
-    currentPipeSpeed = PIPE_SPEED;
+    activeMods = getActiveMods();
+    currentPipeSpeed = gameMode === "zen" ? ZEN_SPEED : PIPE_SPEED * activeMods.speed;
     player.consecutivePipes = 0;
 
     bird = {
@@ -2896,14 +3185,10 @@ function resetGame() {
         rotation: 0
     };
 
-    scoreElement.textContent = score;
+    applyModeHud();
     state = "ready";
 
-    showGameMessage(
-        "Pronto para voar? 🐱",
-        "Clique no jogo ou pressione ESPAÇO!",
-        "COMEÇAR"
-    );
+    showReadyMessage();
 
     draw();
 }
@@ -2925,11 +3210,17 @@ function pauseGame() {
     stopGame();
     draw();
 
+    const zen = getZenState();
+
     showGameMessage(
-        "Pausado ⏸️",
-        "Toque para continuar.",
+        gameMode === "zen" ? "Pausa zen 🧘" : "Pausado ⏸️",
+        gameMode === "zen"
+            ? `Tempo: ${formatZenTime(Math.floor(elapsed / 1000))} · Moedas de hoje: ${zen.coins}/${ZEN_DAILY_CAP}`
+            : "Toque para continuar.",
         "CONTINUAR"
     );
+
+    if (gameMode === "zen") savePlayer();
 
     const menuButton = makeElement("button", "over-menu-button", "← VOLTAR AO MENU");
     menuButton.type = "button";
@@ -2957,14 +3248,19 @@ function startGame() {
 
     stopGame();
 
+    activeMods = getActiveMods();
+
     score = 0;
     elapsed = 0;
     pipeTimer = 0;
     pipesUntilSpecial = 0;
     pipes = [];
+    zenCoins = [];
+    zenTimer = 1200;
+    zenSecond = -1;
     resetPowerups();
     applyStartingItems();
-    currentPipeSpeed = PIPE_SPEED;
+    currentPipeSpeed = gameMode === "zen" ? ZEN_SPEED : PIPE_SPEED * activeMods.speed;
     player.consecutivePipes = 0;
     recordBeatenThisMatch = false;
     matchCoins = 0;
@@ -2973,11 +3269,11 @@ function startGame() {
     bird = {
         x: GAME_W * 0.28,
         y: GAME_H * 0.45,
-        velocity: FLAP_FORCE,
+        velocity: gameMode === "zen" ? ZEN_FLAP : FLAP_FORCE,
         rotation: 0
     };
 
-    scoreElement.textContent = score;
+    applyModeHud();
 
     state = "running";
     lastTime = 0;
@@ -2986,7 +3282,8 @@ function startGame() {
 
     setMusicMode("game");
 
-    registerMatch();
+    // O Zen não conta como partida (nem para conquistas nem para missões).
+    if (gameMode !== "zen") registerMatch();
 
     animationId = requestAnimationFrame(gameLoop);
 }
@@ -3004,7 +3301,7 @@ function stopGame() {
 function flap() {
     if (state !== "running") return;
 
-    bird.velocity = FLAP_FORCE;
+    bird.velocity = gameMode === "zen" ? ZEN_FLAP : FLAP_FORCE * activeMods.flap;
     playJumpSound();
 }
 
@@ -3060,6 +3357,7 @@ document.addEventListener("visibilitychange", () => {
     else {
         updateRewardBadges();
         updateShopHints();
+        updateModeBadges();
     }
 });
 
@@ -3115,7 +3413,7 @@ function createPipe() {
     // Às vezes um item aparece no meio do vão de um cano comum.
     pipesSincePickup++;
 
-    if (!isSpecial && score >= 2 && pipesSincePickup >= 4 && Math.random() < getPickupChance()) {
+    if (!isSpecial && score >= 2 && pipesSincePickup >= 4 && !activeMods.noPickups && Math.random() < getPickupChance()) {
         const types = Object.keys(POWERUP_INFO).filter(type => type !== "shield" || !powerups.shield);
 
         pickups.push({
@@ -3303,10 +3601,316 @@ function drawPowerupHud() {
 }
 
 // ========================================
+// MODOS DE JOGO: ZEN E DESAFIO DO DIA
+// ========================================
+
+const scoreLabelElement = document.querySelector(".game-score span");
+const gameGoalElement = $("gameGoal");
+const modePicker = $("modePicker");
+
+function localDateKeyOffset(days) {
+    const date = new Date();
+
+    date.setDate(date.getDate() + days);
+
+    return getLocalDateKey(date);
+}
+
+function getTodayChallenge() {
+    const today = new Date();
+    const dayNumber = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86400000);
+
+    return DAILY_CHALLENGES[dayNumber % DAILY_CHALLENGES.length];
+}
+
+function getChallengeState() {
+    const today = getLocalDateKey();
+
+    if (player.challenge.date !== today) {
+        player.challenge.date = today;
+        player.challenge.done = false;
+        player.challenge.best = 0;
+    }
+
+    return player.challenge;
+}
+
+function getZenState() {
+    const today = getLocalDateKey();
+
+    if (player.zen.date !== today) {
+        player.zen.date = today;
+        player.zen.coins = 0;
+    }
+
+    return player.zen;
+}
+
+function getActiveMods() {
+    if (gameMode === "challenge") return { ...DEFAULT_MODS, ...getTodayChallenge().mods };
+
+    return { ...DEFAULT_MODS };
+}
+
+// Pontinho dourado no botão "Desafio" enquanto o desafio de hoje não foi concluído.
+function updateModeBadges() {
+    const chip = modePicker.querySelector('[data-mode="challenge"]');
+
+    chip.classList.toggle("has-hint", !getChallengeState().done);
+}
+
+function updateModeUi() {
+    modePicker.querySelectorAll(".mode-chip").forEach(chip => {
+        const active = chip.dataset.mode === gameMode;
+
+        chip.classList.toggle("active", active);
+        chip.setAttribute("aria-checked", String(active));
+    });
+
+    updateModeBadges();
+}
+
+function setGameMode(mode) {
+    gameMode = mode;
+    localStorage.setItem("flippyCatMode", mode);
+    updateModeUi();
+}
+
+modePicker.addEventListener("click", event => {
+    const chip = event.target.closest(".mode-chip");
+
+    if (chip) setGameMode(chip.dataset.mode);
+});
+
+function formatZenTime(seconds) {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+// Texto do contador de baixo da pontuação (meta do desafio ou moedas do Zen).
+function updateGoalHud() {
+    if (gameMode === "challenge") {
+        const challenge = getTodayChallenge();
+        const done = getChallengeState().done;
+
+        gameGoalElement.hidden = false;
+        gameGoalElement.textContent = done ? `✓ Meta de ${challenge.goal} cumprida` : `Meta: ${challenge.goal} pontos`;
+    } else if (gameMode === "zen") {
+        gameGoalElement.hidden = false;
+        gameGoalElement.textContent = `🪙 ${getZenState().coins}/${ZEN_DAILY_CAP} hoje`;
+    } else {
+        gameGoalElement.hidden = true;
+    }
+}
+
+// Ajusta o placar e o rótulo para o modo escolhido.
+function applyModeHud() {
+    scoreLabelElement.textContent = gameMode === "zen" ? "TEMPO ZEN" : "PONTOS";
+    scoreElement.textContent = gameMode === "zen" ? formatZenTime(0) : score;
+    updateGoalHud();
+}
+
+function showReadyMessage() {
+    if (gameMode === "zen") {
+        showGameMessage(
+            "Modo Zen 🧘",
+            `Sem canos e sem pressa: voe, relaxe e colete moedas (até ${ZEN_DAILY_CAP} por dia).`,
+            "RELAXAR"
+        );
+    } else if (gameMode === "challenge") {
+        const challenge = getTodayChallenge();
+        const state = getChallengeState();
+        const status = state.done
+            ? "✓ Concluído hoje! Jogue só por diversão."
+            : `Recompensa: 🪙 ${challenge.reward}${state.streak > 0 && state.lastDoneDate === localDateKeyOffset(-1) ? " + bônus de sequência" : ""}`;
+
+        showGameMessage(
+            `${challenge.emoji} ${challenge.name}`,
+            `${challenge.description} Meta: ${challenge.goal} pontos. ${status}`,
+            "COMEÇAR"
+        );
+    } else {
+        showGameMessage(
+            "Pronto para voar? 🐱",
+            "Clique no jogo ou pressione ESPAÇO!",
+            "COMEÇAR"
+        );
+    }
+}
+
+// ---------- Desafio do dia ----------
+
+function completeChallenge(challenge, state) {
+    state.streak = state.lastDoneDate === localDateKeyOffset(-1) ? state.streak + 1 : 1;
+    state.lastDoneDate = getLocalDateKey();
+    state.done = true;
+
+    const bonus = Math.min(7, state.streak - 1) * 10;
+    const total = challenge.reward + bonus;
+
+    earnCoin(total);
+    savePlayer();
+
+    showToast(`🏆 Desafio concluído! +${total} moedas${bonus ? ` (sequência de ${state.streak} dias)` : ""}`);
+    addSparks(bird.x, bird.y, "#ffd45a", 26, 0.3);
+    addFloatingText(bird.x + 30, bird.y - 30, `+${total} 🪙`, "#ffd45a");
+    playPowerupSound();
+    vibrate([30, 40, 30, 40, 80]);
+    updateModeBadges();
+}
+
+function checkChallengeGoal() {
+    if (gameMode !== "challenge") return;
+
+    const challenge = getTodayChallenge();
+    const state = getChallengeState();
+
+    state.best = Math.max(state.best, score);
+
+    if (!state.done && score >= challenge.goal) completeChallenge(challenge, state);
+
+    updateGoalHud();
+}
+
+// Escurece a tela, deixando só um círculo de luz em volta do gato.
+function drawDarkness() {
+    if (!activeMods.dark) return;
+
+    const light = ctx.createRadialGradient(bird.x, bird.y, 90, bird.x, bird.y, 240);
+
+    light.addColorStop(0, "rgba(4,6,16,0)");
+    light.addColorStop(1, "rgba(4,6,16,.93)");
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, GAME_W, GAME_H);
+}
+
+// ---------- Modo Zen ----------
+
+function spawnZenWave() {
+    const pattern = ["arc", "line", "zigzag", "ring"][Math.floor(Math.random() * 4)];
+    const baseX = GAME_W + 30;
+    const centerY = GAME_H * (0.3 + Math.random() * 0.38);
+    const coins = [];
+
+    if (pattern === "arc") {
+        for (let i = 0; i < 7; i++) coins.push({ x: baseX + i * 34, y: centerY - Math.sin((i / 6) * Math.PI) * 70 });
+    } else if (pattern === "line") {
+        for (let i = 0; i < 5; i++) coins.push({ x: baseX + i * 36, y: centerY });
+    } else if (pattern === "zigzag") {
+        for (let i = 0; i < 6; i++) coins.push({ x: baseX + i * 34, y: centerY + (i % 2 ? 36 : -36) });
+    } else {
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+
+            coins.push({ x: baseX + 60 + Math.cos(angle) * 46, y: centerY + Math.sin(angle) * 46 });
+        }
+    }
+
+    coins.forEach(coin => zenCoins.push({ ...coin, taken: false, phase: Math.random() * 6 }));
+}
+
+function takeZenCoin(coin) {
+    const zen = getZenState();
+
+    coin.taken = true;
+
+    if (zen.coins < ZEN_DAILY_CAP) {
+        earnCoin(1);
+        zen.coins++;
+        addFloatingText(coin.x + 12, coin.y - 16, "+1 🪙", "#ffd45a");
+        addSparks(coin.x, coin.y, "#ffe58a", 6, 0.12);
+
+        if (zen.coins === ZEN_DAILY_CAP) {
+            showToast("Limite de moedas do Zen de hoje atingido! Continue só relaxando 🧘");
+        }
+    } else {
+        addSparks(coin.x, coin.y, "#bfe9ff", 6, 0.12);
+    }
+
+    if (musicEnabled && initializeAudio()) playTone(990, 0.08, "sine", 0.035);
+
+    vibrate(8);
+    updateGoalHud();
+}
+
+function updateZen(delta) {
+    elapsed += delta;
+    currentPipeSpeed = ZEN_SPEED;
+    updateEffects(delta);
+
+    updateTrail(gameTrail, player.equipped.trail, delta, bird.x - 22, bird.y + 4, ZEN_SPEED);
+
+    bird.velocity = Math.min(ZEN_MAX_FALL, bird.velocity + ZEN_GRAVITY * delta);
+    bird.y += bird.velocity * delta;
+    bird.rotation = Math.min(0.5, Math.max(-0.35, bird.velocity * 1.4));
+
+    // Sem morte: no teto e no chão o gato só é empurrado de volta.
+    const topLimit = CAT_HALF_HEIGHT;
+    const bottomLimit = GAME_H - 12 - CAT_HALF_HEIGHT;
+
+    if (bird.y < topLimit) {
+        bird.y = topLimit;
+        bird.velocity = Math.max(bird.velocity, 0.04);
+    } else if (bird.y > bottomLimit) {
+        bird.y = bottomLimit;
+        bird.velocity = ZEN_FLAP * 0.7;
+    }
+
+    zenTimer += delta;
+
+    if (zenTimer >= 2300) {
+        zenTimer = 0;
+        spawnZenWave();
+    }
+
+    for (const coin of zenCoins) {
+        coin.x -= ZEN_SPEED * delta;
+
+        if (
+            !coin.taken &&
+            Math.abs(bird.x - coin.x) < CAT_HALF_WIDTH + 12 &&
+            Math.abs(bird.y - coin.y) < CAT_HALF_HEIGHT + 12
+        ) {
+            takeZenCoin(coin);
+        }
+    }
+
+    zenCoins = zenCoins.filter(coin => !coin.taken && coin.x > -30);
+
+    const seconds = Math.floor(elapsed / 1000);
+
+    if (seconds !== zenSecond) {
+        zenSecond = seconds;
+        scoreElement.textContent = formatZenTime(seconds);
+        player.zen.totalSeconds++;
+    }
+}
+
+function drawZenCoin(coin) {
+    const rewarded = getZenState().coins < ZEN_DAILY_CAP;
+    const y = coin.y + Math.sin(elapsed / 300 + coin.phase) * 3;
+
+    drawGlow(ctx, rewarded ? "255,215,90" : "190,230,255", coin.x, y, 20, 0.5);
+
+    ctx.font = "22px Segoe UI Emoji, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff";
+    ctx.fillText(rewarded ? "🪙" : "⭐", coin.x, y);
+}
+
+modePicker.querySelectorAll(".mode-chip").forEach(chip => chip.setAttribute("tabindex", "0"));
+updateModeUi();
+
+// ========================================
 // ATUALIZAÇÃO DA FÍSICA
 // ========================================
 
 function update(delta) {
+    if (gameMode === "zen") {
+        updateZen(delta);
+        return;
+    }
+
     tickPowerups(delta);
     updateEffects(delta);
 
@@ -3316,7 +3920,9 @@ function update(delta) {
     elapsed += delta;
     pipeTimer += delta;
 
-    bird.velocity += GRAVITY * delta;
+    updateTrail(gameTrail, player.equipped.trail, delta, bird.x - 22, bird.y + 4, currentPipeSpeed);
+
+    bird.velocity += GRAVITY * activeMods.gravity * delta;
     bird.y += bird.velocity * delta;
 
     bird.rotation = Math.min(0.8, Math.max(-0.45, bird.velocity * 1.5));
@@ -3324,7 +3930,7 @@ function update(delta) {
     // A velocidade sobe suavemente; o espaçamento entre canos se mantém.
     currentPipeSpeed += (getTargetPipeSpeed() - currentPipeSpeed) * Math.min(1, delta * 0.002);
 
-    if (pipeTimer >= PIPE_SPACING / currentPipeSpeed) {
+    if (pipeTimer >= (PIPE_SPACING * activeMods.spacing) / currentPipeSpeed) {
         createPipe();
         pipeTimer = 0;
     }
@@ -3384,7 +3990,7 @@ function update(delta) {
             pipe.passed = true;
             score++;
             player.consecutivePipes++;
-            trackDailyMissionProgress("score", score, true);
+            if (gameMode === "classic") trackDailyMissionProgress("score", score, true);
 
             earnCoin(powerups.magnet > 0 ? 2 : 1);
             playScoreSound();
@@ -3397,7 +4003,8 @@ function update(delta) {
 
             scoreElement.textContent = score;
 
-            if (score > player.record) {
+            // Só o modo clássico vale para recorde, nível, conquistas e missões de pontos.
+            if (gameMode === "classic" && score > player.record) {
                 registerRecord();
                 player.record = score;
 
@@ -3407,7 +4014,8 @@ function update(delta) {
                 recordElement.textContent = player.record;
             }
 
-            checkAllAchievements();
+            if (gameMode === "classic") checkAllAchievements();
+            checkChallengeGoal();
         }
     }
 
@@ -6520,7 +7128,448 @@ function drawPipe(pipe) {
 // DESENHO DO GATO
 // ========================================
 
-function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0) {
+// ========================================
+// RASTROS E ACESSÓRIOS DO GATO
+// ========================================
+
+function heartPath(t, x, y, s) {
+    t.beginPath();
+    t.moveTo(x, y + s * 0.9);
+    t.bezierCurveTo(x - s * 1.5, y + s * 0.1, x - s * 1.0, y - s * 1.0, x, y - s * 0.3);
+    t.bezierCurveTo(x + s * 1.0, y - s * 1.0, x + s * 1.5, y + s * 0.1, x, y + s * 0.9);
+    t.closePath();
+}
+
+// Cada acessório é desenhado no mesmo sistema de coordenadas do gato
+// (cabeça em torno de x = -15, y = -17; olhos em y = -22).
+const ACCESSORY_DRAW = {
+    cap(t) {
+        t.fillStyle = "#3b82f6";
+        t.strokeStyle = "#1e3a8a";
+        t.lineWidth = 2;
+        t.beginPath();
+        t.ellipse(-15, -38, 20, 15, 0, Math.PI, 0);
+        t.closePath();
+        t.fill();
+        t.stroke();
+
+        t.fillStyle = "#2563eb";
+        t.beginPath();
+        t.ellipse(-32, -38, 13, 4.5, 0, 0, Math.PI * 2);
+        t.fill();
+        t.stroke();
+
+        t.fillStyle = "#1e3a8a";
+        t.beginPath();
+        t.arc(-15, -53, 2.4, 0, Math.PI * 2);
+        t.fill();
+
+        t.strokeStyle = "rgba(255,255,255,.55)";
+        t.lineWidth = 2;
+        t.beginPath();
+        t.moveTo(-31, -44);
+        t.quadraticCurveTo(-15, -57, 0, -45);
+        t.stroke();
+    },
+
+    tophat(t) {
+        t.fillStyle = "#23233a";
+        t.strokeStyle = "#0b0b14";
+        t.lineWidth = 2;
+        t.beginPath();
+        t.ellipse(-15, -40, 26, 5.5, 0, 0, Math.PI * 2);
+        t.fill();
+        t.stroke();
+
+        t.fillRect(-27, -76, 24, 36);
+        t.strokeRect(-27, -76, 24, 36);
+
+        t.fillStyle = "#e0405a";
+        t.fillRect(-27, -51, 24, 7);
+
+        t.fillStyle = "rgba(255,255,255,.2)";
+        t.fillRect(-25, -74, 4, 30);
+
+        t.fillStyle = "#2f2f4a";
+        t.beginPath();
+        t.ellipse(-15, -76, 12, 3.6, 0, 0, Math.PI * 2);
+        t.fill();
+        t.stroke();
+    },
+
+    wizard(t) {
+        t.fillStyle = "#5b34c9";
+        t.strokeStyle = "#2e1a73";
+        t.lineWidth = 2;
+        t.beginPath();
+        t.ellipse(-15, -40, 29, 6.5, 0, 0, Math.PI * 2);
+        t.fill();
+        t.stroke();
+
+        t.fillStyle = "#6d3fd0";
+        t.beginPath();
+        t.moveTo(-33, -41);
+        t.quadraticCurveTo(-24, -62, -14, -96);
+        t.quadraticCurveTo(-10, -98, -8, -92);
+        t.quadraticCurveTo(-2, -66, 3, -41);
+        t.closePath();
+        t.fill();
+        t.stroke();
+
+        t.fillStyle = "#f2c94c";
+        t.fillRect(-32, -49, 35, 6);
+
+        drawSparkle(t, -18, -66, 4, 1, "#ffe066");
+        drawSparkle(t, -9, -56, 3, 1, "#ffe066");
+        drawSparkle(t, -22, -53, 2.4, 1, "#fff4b0");
+    },
+
+    crown(t) {
+        t.fillStyle = "#ffd23f";
+        t.strokeStyle = "#b7791f";
+        t.lineWidth = 2;
+        t.beginPath();
+        t.moveTo(-32, -41);
+        t.lineTo(-35, -62);
+        t.lineTo(-25, -52);
+        t.lineTo(-15, -66);
+        t.lineTo(-5, -52);
+        t.lineTo(5, -62);
+        t.lineTo(2, -41);
+        t.closePath();
+        t.fill();
+        t.stroke();
+
+        t.fillStyle = "#ffe98a";
+        t.fillRect(-31, -47, 32, 3);
+
+        [[-24, "#ff4d6d"], [-15, "#4dabff"], [-6, "#5be37d"]].forEach(([x, color]) => {
+            t.fillStyle = color;
+            t.beginPath();
+            t.arc(x, -50, 2.4, 0, Math.PI * 2);
+            t.fill();
+        });
+    },
+
+    round(t) {
+        t.strokeStyle = "#c9a227";
+        t.lineWidth = 2.2;
+        t.fillStyle = "rgba(190,225,255,.22)";
+
+        [-28, -10].forEach(x => {
+            t.beginPath();
+            t.arc(x, -22, 8.6, 0, Math.PI * 2);
+            t.fill();
+            t.stroke();
+        });
+
+        t.beginPath();
+        t.moveTo(-19.4, -24);
+        t.quadraticCurveTo(-19, -28, -18.6, -24);
+        t.moveTo(-36.6, -24);
+        t.lineTo(-42, -28);
+        t.moveTo(-1.4, -24);
+        t.lineTo(4, -28);
+        t.stroke();
+
+        t.strokeStyle = "rgba(255,255,255,.8)";
+        t.lineWidth = 1.5;
+        t.beginPath();
+        t.arc(-28, -22, 5.6, Math.PI * 1.1, Math.PI * 1.45);
+        t.arc(-10, -22, 5.6, Math.PI * 1.1, Math.PI * 1.45);
+        t.stroke();
+    },
+
+    sun(t) {
+        t.fillStyle = "#10121c";
+        t.strokeStyle = "#000";
+        t.lineWidth = 1.6;
+
+        [[-36.5], [-18.5]].forEach(([x]) => {
+            t.beginPath();
+            t.roundRect(x, -30, 17.5, 15, 5);
+            t.fill();
+            t.stroke();
+        });
+
+        t.beginPath();
+        t.moveTo(-19, -26);
+        t.lineTo(-18.5, -26);
+        t.moveTo(-36.5, -26);
+        t.lineTo(-42, -29);
+        t.moveTo(-1, -26);
+        t.lineTo(4.5, -29);
+        t.stroke();
+
+        t.strokeStyle = "rgba(255,255,255,.45)";
+        t.lineWidth = 1.6;
+        t.beginPath();
+        t.moveTo(-33, -27);
+        t.lineTo(-28, -32 + 3);
+        t.moveTo(-15, -27);
+        t.lineTo(-10, -29);
+        t.stroke();
+    },
+
+    heart(t) {
+        t.fillStyle = "rgba(255,70,130,.62)";
+        t.strokeStyle = "#c2255c";
+        t.lineWidth = 2;
+
+        [-28, -10].forEach(x => {
+            heartPath(t, x, -22, 9);
+            t.fill();
+            t.stroke();
+        });
+
+        t.beginPath();
+        t.moveTo(-20, -25);
+        t.lineTo(-18, -25);
+        t.moveTo(-38, -26);
+        t.lineTo(-43, -29);
+        t.moveTo(0, -26);
+        t.lineTo(5, -29);
+        t.stroke();
+    },
+
+    pinkbow(t) {
+        const cx = -2;
+        const cy = -45;
+
+        t.fillStyle = "#ff6fa8";
+        t.strokeStyle = "#c2417c";
+        t.lineWidth = 1.8;
+
+        [-1, 1].forEach(side => {
+            t.beginPath();
+            t.moveTo(cx, cy);
+            t.lineTo(cx + side * 14, cy - 8);
+            t.lineTo(cx + side * 14, cy + 8);
+            t.closePath();
+            t.fill();
+            t.stroke();
+        });
+
+        t.fillStyle = "#ff4d94";
+        t.beginPath();
+        t.arc(cx, cy, 4, 0, Math.PI * 2);
+        t.fill();
+        t.stroke();
+    },
+
+    bowtie(t) {
+        const cx = -16;
+        const cy = 9;
+
+        t.fillStyle = "#e5484d";
+        t.strokeStyle = "#7a1212";
+        t.lineWidth = 1.8;
+
+        [-1, 1].forEach(side => {
+            t.beginPath();
+            t.moveTo(cx, cy);
+            t.lineTo(cx + side * 13, cy - 7);
+            t.lineTo(cx + side * 13, cy + 7);
+            t.closePath();
+            t.fill();
+            t.stroke();
+        });
+
+        t.fillStyle = "#c92a2a";
+        t.beginPath();
+        t.arc(cx, cy, 3.6, 0, Math.PI * 2);
+        t.fill();
+        t.stroke();
+    },
+
+    bell(t) {
+        t.lineCap = "round";
+        t.strokeStyle = "#7a1212";
+        t.lineWidth = 7;
+        t.beginPath();
+        t.moveTo(-37, 1);
+        t.quadraticCurveTo(-16, 18, 5, 1);
+        t.stroke();
+
+        t.strokeStyle = "#e5484d";
+        t.lineWidth = 4;
+        t.stroke();
+
+        t.fillStyle = "#ffd23f";
+        t.strokeStyle = "#b7791f";
+        t.lineWidth = 1.6;
+        t.beginPath();
+        t.arc(-16, 14, 4.6, 0, Math.PI * 2);
+        t.fill();
+        t.stroke();
+
+        t.beginPath();
+        t.moveTo(-19, 15);
+        t.lineTo(-13, 15);
+        t.stroke();
+    }
+};
+
+function drawCatCosmetics(t, cosmetics) {
+    if (!cosmetics) return;
+
+    t.save();
+    t.lineJoin = "round";
+    t.lineCap = "round";
+
+    // Do pescoço para cima: laço/coleira, óculos e chapéu por último.
+    if (cosmetics.bow && ACCESSORY_DRAW[cosmetics.bow]) ACCESSORY_DRAW[cosmetics.bow](t);
+    if (cosmetics.glasses && ACCESSORY_DRAW[cosmetics.glasses]) ACCESSORY_DRAW[cosmetics.glasses](t);
+    if (cosmetics.hat && ACCESSORY_DRAW[cosmetics.hat]) ACCESSORY_DRAW[cosmetics.hat](t);
+
+    t.restore();
+}
+
+// ---------- Rastros ----------
+
+const TRAIL_RATE = { sparkle: 45, hearts: 13, fire: 90 };
+const SPARK_COLORS = ["#fff4b0", "#ffe066", "#ffffff", "#ffd1f0", "#bfe9ff"];
+const HEART_COLORS = ["#ff5c8a", "#ff8fb1", "#ff3d6e", "#ffb3c9"];
+const RAINBOW_COLORS = ["#ff4d4d", "#ff9f43", "#ffe14d", "#5be37d", "#4dabff", "#a86bff"];
+const RAINBOW_LIFE = 900;
+
+function createTrailState() {
+    return { particles: [], path: [], acc: 0, pathAcc: 0, scale: 1 };
+}
+
+function makeTrailParticle(type, x, y, scale) {
+    const r = Math.random;
+
+    if (type === "sparkle") {
+        return {
+            type, x: x + (r() - 0.5) * 10 * scale, y: y + (r() - 0.5) * 14 * scale,
+            vx: (r() - 0.5) * 0.03 * scale, vy: (r() - 0.5) * 0.03 * scale,
+            age: 0, life: 650 + r() * 350, size: (2.5 + r() * 3) * scale,
+            color: SPARK_COLORS[Math.floor(r() * SPARK_COLORS.length)], phase: r() * 6
+        };
+    }
+
+    if (type === "hearts") {
+        return {
+            type, x: x + (r() - 0.5) * 8 * scale, y: y + (r() - 0.5) * 8 * scale,
+            vx: (r() - 0.5) * 0.012 * scale, vy: -(0.02 + r() * 0.025) * scale,
+            age: 0, life: 900 + r() * 500, size: (4 + r() * 4) * scale,
+            color: HEART_COLORS[Math.floor(r() * HEART_COLORS.length)], phase: r() * 6
+        };
+    }
+
+    return {
+        type: "fire", x: x + (r() - 0.5) * 6 * scale, y: y + (r() - 0.5) * 8 * scale,
+        vx: (r() - 0.5) * 0.02 * scale, vy: -(0.01 + r() * 0.035) * scale,
+        age: 0, life: 380 + r() * 260, size: (5 + r() * 5) * scale, phase: r() * 6
+    };
+}
+
+// dt em ms; speed = quanto o "mundo" anda para a esquerda (px/ms).
+function updateTrail(state, type, dt, x, y, speed, scale = 1) {
+    dt = Math.min(dt, 50);
+    state.scale = scale;
+
+    for (const p of state.particles) {
+        p.age += dt;
+        p.x += (p.vx - speed) * dt;
+        p.y += p.vy * dt;
+
+        if (p.type === "hearts") p.x += Math.sin(p.age / 160 + p.phase) * 0.05 * scale * dt * 0.3;
+    }
+
+    state.particles = state.particles.filter(p => p.age < p.life);
+
+    for (const point of state.path) {
+        point.age += dt;
+        point.x -= speed * dt;
+    }
+
+    state.path = state.path.filter(point => point.age < RAINBOW_LIFE);
+
+    if (!type) {
+        state.acc = 0;
+        state.pathAcc = 0;
+        return;
+    }
+
+    if (type === "rainbow") {
+        state.pathAcc += dt;
+
+        while (state.pathAcc >= 14) {
+            state.pathAcc -= 14;
+            state.path.push({ x, y, age: state.pathAcc });
+        }
+
+        return;
+    }
+
+    state.acc += dt;
+    const interval = 1000 / TRAIL_RATE[type];
+
+    while (state.acc >= interval) {
+        state.acc -= interval;
+        state.particles.push(makeTrailParticle(type, x, y, scale));
+    }
+}
+
+function drawTrail(t, state, type) {
+    if (state.path.length > 1) {
+        t.save();
+        t.lineCap = "round";
+        t.lineWidth = 3.6 * state.scale;
+
+        for (let i = 1; i < state.path.length; i++) {
+            const a = state.path[i - 1];
+            const b = state.path[i];
+            const alpha = Math.max(0, 1 - b.age / RAINBOW_LIFE);
+
+            if (alpha <= 0 || Math.abs(a.x - b.x) > 60 * state.scale) continue;
+
+            t.globalAlpha = alpha * 0.92;
+
+            RAINBOW_COLORS.forEach((color, band) => {
+                const offset = (band - 2.5) * 3.2 * state.scale;
+
+                t.strokeStyle = color;
+                t.beginPath();
+                t.moveTo(a.x, a.y + offset);
+                t.lineTo(b.x, b.y + offset);
+                t.stroke();
+            });
+        }
+
+        t.restore();
+    }
+
+    if (!state.particles.length) return;
+
+    t.save();
+
+    for (const p of state.particles) {
+        const k = p.age / p.life;
+
+        if (p.type === "sparkle") {
+            const twinkle = 0.6 + 0.4 * Math.sin(p.age / 70 + p.phase);
+            drawSparkle(t, p.x, p.y, p.size * (1 - k * 0.5), (1 - k) * twinkle, p.color);
+        } else if (p.type === "hearts") {
+            t.globalAlpha = 1 - k * k;
+            t.fillStyle = p.color;
+            heartPath(t, p.x, p.y, p.size * (1 - k * 0.3));
+            t.fill();
+        } else {
+            const color = k < 0.3 ? "255,230,130" : k < 0.65 ? "255,140,50" : "225,60,30";
+
+            t.globalCompositeOperation = "lighter";
+            drawGlow(t, color, p.x, p.y, p.size * (1 - k * 0.75) * 1.45, (1 - k) * 0.72);
+            t.globalCompositeOperation = "source-over";
+        }
+    }
+
+    t.restore();
+}
+
+function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0, cosmetics = null) {
     target.save();
     target.translate(x, y);
     target.rotate(rotation);
@@ -6774,15 +7823,18 @@ function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0) {
         target.fill();
     }
 
+    drawCatCosmetics(target, cosmetics);
+
     target.restore();
 }
 
 function drawCat() {
     const skin = SKINS.find(item => item.id === player.selectedSkin) || SKINS[0];
-    drawCatCharacter(ctx, bird.x, bird.y, skin, 0.65, bird.rotation);
+    drawCatCharacter(ctx, bird.x, bird.y, skin, 0.65, bird.rotation, player.equipped);
 }
 
 let menuFlightTime = 0;
+let menuTrail = createTrailState();
 let menuFlightLastTime = null;
 let menuFlightOffset = 0;
 
@@ -6887,7 +7939,13 @@ function animateMenuFlight(timestamp) {
             );
         }
 
-        drawCatCharacter(menuFlightCtx, flyX, flyY, skin, catScale, flyRotation);
+        // Rastro do gato (o que estiver equipado) e acessórios.
+        const trailScale = catScale / 0.65;
+
+        updateTrail(menuTrail, player.equipped.trail, delta, flyX - 34 * catScale, flyY + 6 * catScale, 0.1 * trailScale, trailScale);
+        drawTrail(menuFlightCtx, menuTrail, player.equipped.trail);
+
+        drawCatCharacter(menuFlightCtx, flyX, flyY, skin, catScale, flyRotation, player.equipped);
     }
 
     requestAnimationFrame(animateMenuFlight);
@@ -6906,6 +7964,9 @@ function draw() {
     }
 
     pickups.forEach(drawPickup);
+    zenCoins.forEach(drawZenCoin);
+
+    drawTrail(ctx, gameTrail, player.equipped.trail);
 
     // Pisca enquanto está protegido depois de perder o escudo.
     if (powerups.invuln > 0 && Math.floor(elapsed / 90) % 2 === 0) {
@@ -6917,6 +7978,7 @@ function draw() {
 
     drawEffects();
     drawPowerupEffects();
+    drawDarkness();
     drawPowerupHud();
 }
 
@@ -6960,16 +8022,19 @@ function endGame() {
     playLoseSound();
     vibrate([70, 40, 120]);
 
-    player.bestSurvival = Math.max(player.bestSurvival, elapsed);
+    if (gameMode === "classic") {
+        player.bestSurvival = Math.max(player.bestSurvival, elapsed);
 
-    if (score > player.record) {
-        registerRecord();
-        player.record = score;
+        if (score > player.record) {
+            registerRecord();
+            player.record = score;
+        }
     }
 
     savePlayer();
     updateProgress();
-    checkAllAchievements();
+
+    if (gameMode === "classic") checkAllAchievements();
 
     startDeathAnimation();
 }
@@ -7085,6 +8150,7 @@ function createStars() {
 
 createScenarioShop();
 loadPlayer();
+updateModeUi();
 createStars();
 resetGame();
 requestAnimationFrame(animateMenuFlight);

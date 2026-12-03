@@ -783,6 +783,12 @@
             <div class="menu-cat-area" id="menuCatArea">
             </div>
 
+            <div class="mode-picker" id="modePicker" role="radiogroup" aria-label="Modo de jogo">
+                <button class="mode-chip" data-mode="classic" type="button" role="radio" aria-checked="true">🎮 Clássico</button>
+                <button class="mode-chip" data-mode="zen" type="button" role="radio" aria-checked="false">🧘 Zen</button>
+                <button class="mode-chip" data-mode="challenge" type="button" role="radio" aria-checked="false">📅 Desafio</button>
+            </div>
+
             <button id="playButton" class="play-button" type="button">
                 ▶ JOGAR
             </button>
@@ -962,6 +968,7 @@
                 <div class="game-score">
                     <span>PONTOS</span>
                     <strong id="score">0</strong>
+                    <div class="game-goal" id="gameGoal" hidden></div>
                 </div>
             </div>
 
