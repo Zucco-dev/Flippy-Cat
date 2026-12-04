@@ -13,7 +13,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=10">
 
     <style>
         .menu-hud {
@@ -902,6 +902,16 @@
             </div>
 
             <div class="settings-card">
+                <div class="settings-row settings-row-stack">
+                    <div>
+                        <strong>🌐 Idioma</strong>
+                        <small>Muda os textos do jogo. A página recarrega rapidinho.</small>
+                    </div>
+                    <div class="language-options" id="languageOptions" role="radiogroup" aria-label="Idioma"></div>
+                </div>
+            </div>
+
+            <div class="settings-card">
                 <h3>💾 Salvar progresso</h3>
                 <p>Gere um código com tudo o que você conquistou (moedas, skins, cenários, recorde e conquistas). Guarde em um lugar seguro: com ele dá para restaurar em outro celular ou depois de limpar o navegador.</p>
                 <button id="exportProgress" class="reward-button" type="button">GERAR CÓDIGO</button>
@@ -1027,7 +1037,32 @@
 
     </main>
 
-    <script src="game.js?v=2" defer></script>
+    <!-- Código do jogo dividido em módulos; a ordem importa. -->
+    <script src="js/00-idiomas.js?v=10" defer></script>
+    <script src="js/00-idiomas-textos.js?v=10" defer></script>
+    <script src="js/00-estatisticas.js?v=10" defer></script>
+    <script src="js/01-base.js?v=10" defer></script>
+    <script src="js/02-audio.js?v=10" defer></script>
+    <script src="js/03-dados.js?v=10" defer></script>
+    <script src="js/04-jogador.js?v=10" defer></script>
+    <script src="js/05-perfil.js?v=10" defer></script>
+    <script src="js/06-loja-cenarios.js?v=10" defer></script>
+    <script src="js/07-skins.js?v=10" defer></script>
+    <script src="js/08-conquistas.js?v=10" defer></script>
+    <script src="js/09-loja.js?v=10" defer></script>
+    <script src="js/10-ajustes.js?v=10" defer></script>
+    <script src="js/11-fim-de-jogo.js?v=10" defer></script>
+    <script src="js/12-menu.js?v=10" defer></script>
+    <script src="js/13-controles.js?v=10" defer></script>
+    <script src="js/14-obstaculos.js?v=10" defer></script>
+    <script src="js/15-modos.js?v=10" defer></script>
+    <script src="js/16-fisica.js?v=10" defer></script>
+    <script src="js/17-cenarios-desenho.js?v=10" defer></script>
+    <script src="js/18-cenarios-lista.js?v=10" defer></script>
+    <script src="js/19-canos.js?v=10" defer></script>
+    <script src="js/20-gato.js?v=10" defer></script>
+    <script src="js/21-partida.js?v=10" defer></script>
+    <script src="js/99-inicio.js?v=10" defer></script>
 
     <script>
         window.addEventListener("load", () => {
@@ -1052,7 +1087,7 @@
                 const nickname = nicknameInput.value.trim();
 
                 nicknameButton.textContent =
-                    nickname ? nickname + " ✏️" : "Visitante ✏️";
+                    (nickname || t("Visitante")) + " ✏️";
             }
 
             function openNicknameModal() {
@@ -1099,7 +1134,7 @@
                 levelElement.textContent = currentLevel;
                 progressFill.style.width = progress + "%";
                 remainingText.textContent =
-                    Math.round(remaining) + "% restante";
+                    t("{n}% restante", { n: Math.round(remaining) });
             }
 
             function moveCoinsToHud() {

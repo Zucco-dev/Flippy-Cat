@@ -1382,6 +1382,27 @@ footer {
     background: linear-gradient(145deg, #a66bff, #7b3fe0);
 }
 
+/* Seletor de idioma: o texto em cima e os três botões embaixo. */
+.settings-row-stack {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.language-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.language-options .toggle-button {
+    min-width: 0;
+    padding: 9px 6px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .settings-code {
     width: 100%;
     min-height: 92px;
