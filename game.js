@@ -540,7 +540,7 @@ const DAILY_CHALLENGES = [
     { id: "fast", name: "Voo veloz", emoji: "💨", description: "Os canos vêm 25% mais rápido.", goal: 15, reward: 120, mods: { speed: 1.25 } },
     { id: "tight", name: "Vão apertado", emoji: "🎯", description: "O vão entre os canos é bem menor.", goal: 12, reward: 140, mods: { gap: -22 } },
     { id: "feather", name: "Pena ao vento", emoji: "🪶", description: "Gravidade leve: o gato flutua.", goal: 25, reward: 100, mods: { gravity: 0.72, flap: 0.8 } },
-    { id: "nopower", name: "Sem ajuda", emoji: "🚫", description: "Nenhum power-up nem item inicial.", goal: 20, reward: 110, mods: { noPickups: true } },
+    { id: "zigzag", name: "Montanha-russa", emoji: "🎢", description: "Os vãos sobem e descem muito mais de um cano para o outro.", goal: 12, reward: 130, mods: { shift: 330 } },
     { id: "dark", name: "Noite escura", emoji: "🔦", description: "Só dá para ver ao redor do gato.", goal: 15, reward: 150, mods: { dark: true } },
     { id: "sprint", name: "Corrida", emoji: "🏃", description: "Canos mais juntos e mais rápidos.", goal: 18, reward: 130, mods: { spacing: 0.8, speed: 1.1 } },
     { id: "heavy", name: "Pesadão", emoji: "🪨", description: "Gravidade forte e pulos firmes.", goal: 15, reward: 120, mods: { gravity: 1.25, flap: 1.12 } },
@@ -829,7 +829,7 @@ let revivesThisMatch = 0;
 let gameTrail = createTrailState();
 
 // Modo de jogo atual e regras ativas na partida.
-const DEFAULT_MODS = { gravity: 1, flap: 1, speed: 1, gap: 0, spacing: 1, noPickups: false, dark: false };
+const DEFAULT_MODS = { gravity: 1, flap: 1, speed: 1, gap: 0, spacing: 1, noPickups: false, dark: false, shift: 0 };
 let gameMode = localStorage.getItem("flippyCatMode");
 
 if (!["classic", "zen", "challenge"].includes(gameMode)) gameMode = "classic";
@@ -838,6 +838,7 @@ let activeMods = { ...DEFAULT_MODS };
 let zenCoins = [];
 let zenTimer = 0;
 let zenSecond = -1;
+let zenSessionCoins = 0;
 
 // Trava os salvamentos enquanto um backup é restaurado (senão o jogo salvaria
 // o progresso antigo por cima do restaurado ao recarregar a página).
@@ -869,7 +870,7 @@ function getPickupChance() {
 
 // Itens comprados na loja entram em ação no começo da partida.
 function applyStartingItems() {
-    // No Zen e no desafio "Sem ajuda" os itens ficam guardados para outra partida.
+    // No Zen e no desafio os itens ficam guardados para outra partida.
     if (gameMode === "zen" || activeMods.noPickups) return;
 
     const used = [];
@@ -3222,13 +3223,68 @@ function pauseGame() {
 
     if (gameMode === "zen") savePlayer();
 
+    const zenMode = gameMode === "zen";
+    const menuButton = makeElement("button", "over-menu-button", zenMode ? "🏁 ENCERRAR SESSÃO" : "← VOLTAR AO MENU");
+    menuButton.type = "button";
+    menuButton.addEventListener("click", event => {
+        event.stopPropagation();
+
+        if (zenMode) endZenSession();
+        else backToMenu();
+    });
+    gameMessage.append(menuButton);
+}
+
+// Fim de uma sessão Zen: mostra quanto tempo durou e quantas moedas foram coletadas.
+function endZenSession() {
+    const zen = getZenState();
+    const seconds = Math.floor(elapsed / 1000);
+
+    stopGame();
+    state = "ready";
+    savePlayer();
+    updateCoinsDisplay();
+
+    gameMessage.innerHTML = "";
+    setGameOverLook(true);
+
+    const stats = makeElement("div", "over-stats");
+    const timeStat = makeElement("div", "over-stat");
+    const coinStat = makeElement("div", "over-stat");
+
+    timeStat.append(makeElement("small", "", "TEMPO"), makeElement("b", "", `⏱ ${formatZenTime(seconds)}`));
+    coinStat.append(makeElement("small", "", "MOEDAS"), makeElement("b", "", `🪙 +${zenSessionCoins}`));
+    stats.append(timeStat, coinStat);
+
+    const tip = makeElement("p", "over-tip",
+        zen.coins >= ZEN_DAILY_CAP
+            ? "Você já pegou todas as moedas do Zen de hoje. Volte amanhã!"
+            : `Hoje no Zen: ${zen.coins}/${ZEN_DAILY_CAP} moedas. Tudo já está guardado.`);
+
+    const again = makeElement("button", "play-button", "▶ NOVA SESSÃO");
+    again.type = "button";
+    again.addEventListener("click", event => {
+        event.stopPropagation();
+        startGame();
+    });
+
     const menuButton = makeElement("button", "over-menu-button", "← VOLTAR AO MENU");
     menuButton.type = "button";
     menuButton.addEventListener("click", event => {
         event.stopPropagation();
         backToMenu();
     });
-    gameMessage.append(menuButton);
+
+    gameMessage.append(
+        makeElement("div", "over-emoji", "🧘"),
+        makeElement("h2", "", "Sessão encerrada"),
+        stats,
+        tip,
+        again,
+        menuButton
+    );
+    gameMessage.hidden = false;
+    vibrate(20);
 }
 
 function startGame() {
@@ -3258,6 +3314,7 @@ function startGame() {
     zenCoins = [];
     zenTimer = 1200;
     zenSecond = -1;
+    zenSessionCoins = 0;
     resetPowerups();
     applyStartingItems();
     currentPipeSpeed = gameMode === "zen" ? ZEN_SPEED : PIPE_SPEED * activeMods.speed;
@@ -3380,7 +3437,9 @@ function createPipe() {
 
     // Em telas altas o vão não "pula" longe demais de um cano para o outro.
     if (lastPipeTop !== null) {
-        topHeight = Math.max(lastPipeTop - MAX_PIPE_SHIFT, Math.min(lastPipeTop + MAX_PIPE_SHIFT, topHeight));
+        const shift = activeMods.shift || MAX_PIPE_SHIFT;
+
+        topHeight = Math.max(lastPipeTop - shift, Math.min(lastPipeTop + shift, topHeight));
         topHeight = Math.max(minTop, Math.min(maxTop, topHeight));
     }
 
@@ -3647,7 +3706,8 @@ function getZenState() {
 }
 
 function getActiveMods() {
-    if (gameMode === "challenge") return { ...DEFAULT_MODS, ...getTodayChallenge().mods };
+    // No desafio não há power-ups nem itens iniciais, só habilidade.
+    if (gameMode === "challenge") return { ...DEFAULT_MODS, ...getTodayChallenge().mods, noPickups: true };
 
     return { ...DEFAULT_MODS };
 }
@@ -3725,7 +3785,7 @@ function showReadyMessage() {
 
         showGameMessage(
             `${challenge.emoji} ${challenge.name}`,
-            `${challenge.description} Meta: ${challenge.goal} pontos. ${status}`,
+            `${challenge.description} Sem power-ups. Meta: ${challenge.goal} pontos. ${status}`,
             "COMEÇAR"
         );
     } else {
@@ -3816,6 +3876,11 @@ function takeZenCoin(coin) {
     if (zen.coins < ZEN_DAILY_CAP) {
         earnCoin(1);
         zen.coins++;
+        zenSessionCoins++;
+
+        // O Zen nunca "termina" sozinho: salva a cada moeda para não perder nada.
+        savePlayer();
+
         addFloatingText(coin.x + 12, coin.y - 16, "+1 🪙", "#ffd45a");
         addSparks(coin.x, coin.y, "#ffe58a", 6, 0.12);
 
