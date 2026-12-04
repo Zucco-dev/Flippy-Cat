@@ -13,7 +13,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="stylesheet" href="style.css?v=10">
+    <link rel="stylesheet" href="style.css?v=11">
 
     <style>
         .menu-hud {
@@ -519,6 +519,11 @@
             transition: transform .2s, background .2s;
         }
 
+        /* O botão de instalar só aparece quando dá para instalar. */
+        #menu .hud-action[hidden] {
+            display: none;
+        }
+
         #menu .hud-action:hover {
             background: rgba(40, 28, 70, .78);
             transform: translateY(-2px);
@@ -755,6 +760,14 @@
                             title="Bônus diário"
                             aria-label="Abrir bônus diário"
                         >🎁</button>
+                        <button
+                            id="installButton"
+                            class="hud-action"
+                            type="button"
+                            title="Instalar jogo"
+                            aria-label="Instalar o jogo"
+                            hidden
+                        >📲</button>
                     </div>
                 </div>
 
@@ -1033,36 +1046,65 @@
             </div>
         </div>
 
+        <div
+            class="nickname-modal"
+            id="installModal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="installModalTitle"
+        >
+            <div class="nickname-modal-content">
+
+                <div class="nickname-modal-icon">📲</div>
+
+                <h2 id="installModalTitle">Instale o Flippy Cat!</h2>
+
+                <p id="installModalText">Jogue direto da tela inicial, em tela cheia e até sem internet.</p>
+
+                <div class="nickname-modal-actions">
+                    <button type="button" class="nickname-cancel" id="installLater">
+                        AGORA NÃO
+                    </button>
+
+                    <button type="button" class="nickname-save" id="installConfirm">
+                        INSTALAR
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
         <div class="toast" id="toast"></div>
 
     </main>
 
     <!-- Código do jogo dividido em módulos; a ordem importa. -->
-    <script src="js/00-idiomas.js?v=10" defer></script>
-    <script src="js/00-idiomas-textos.js?v=10" defer></script>
-    <script src="js/00-estatisticas.js?v=10" defer></script>
-    <script src="js/01-base.js?v=10" defer></script>
-    <script src="js/02-audio.js?v=10" defer></script>
-    <script src="js/03-dados.js?v=10" defer></script>
-    <script src="js/04-jogador.js?v=10" defer></script>
-    <script src="js/05-perfil.js?v=10" defer></script>
-    <script src="js/06-loja-cenarios.js?v=10" defer></script>
-    <script src="js/07-skins.js?v=10" defer></script>
-    <script src="js/08-conquistas.js?v=10" defer></script>
-    <script src="js/09-loja.js?v=10" defer></script>
-    <script src="js/10-ajustes.js?v=10" defer></script>
-    <script src="js/11-fim-de-jogo.js?v=10" defer></script>
-    <script src="js/12-menu.js?v=10" defer></script>
-    <script src="js/13-controles.js?v=10" defer></script>
-    <script src="js/14-obstaculos.js?v=10" defer></script>
-    <script src="js/15-modos.js?v=10" defer></script>
-    <script src="js/16-fisica.js?v=10" defer></script>
-    <script src="js/17-cenarios-desenho.js?v=10" defer></script>
-    <script src="js/18-cenarios-lista.js?v=10" defer></script>
-    <script src="js/19-canos.js?v=10" defer></script>
-    <script src="js/20-gato.js?v=10" defer></script>
-    <script src="js/21-partida.js?v=10" defer></script>
-    <script src="js/99-inicio.js?v=10" defer></script>
+    <script src="js/00-idiomas.js?v=11" defer></script>
+    <script src="js/00-idiomas-textos.js?v=11" defer></script>
+    <script src="js/00-estatisticas.js?v=11" defer></script>
+    <script src="js/01-base.js?v=11" defer></script>
+    <script src="js/02-audio.js?v=11" defer></script>
+    <script src="js/03-dados.js?v=11" defer></script>
+    <script src="js/04-jogador.js?v=11" defer></script>
+    <script src="js/05-perfil.js?v=11" defer></script>
+    <script src="js/06-loja-cenarios.js?v=11" defer></script>
+    <script src="js/07-skins.js?v=11" defer></script>
+    <script src="js/08-conquistas.js?v=11" defer></script>
+    <script src="js/09-loja.js?v=11" defer></script>
+    <script src="js/10-ajustes.js?v=11" defer></script>
+    <script src="js/11-fim-de-jogo.js?v=11" defer></script>
+    <script src="js/12-menu.js?v=11" defer></script>
+    <script src="js/13-controles.js?v=11" defer></script>
+    <script src="js/14-obstaculos.js?v=11" defer></script>
+    <script src="js/15-modos.js?v=11" defer></script>
+    <script src="js/16-fisica.js?v=11" defer></script>
+    <script src="js/17-cenarios-desenho.js?v=11" defer></script>
+    <script src="js/18-cenarios-lista.js?v=11" defer></script>
+    <script src="js/19-canos.js?v=11" defer></script>
+    <script src="js/20-gato.js?v=11" defer></script>
+    <script src="js/21-partida.js?v=11" defer></script>
+    <script src="js/22-instalar.js?v=11" defer></script>
+    <script src="js/99-inicio.js?v=11" defer></script>
 
     <script>
         window.addEventListener("load", () => {

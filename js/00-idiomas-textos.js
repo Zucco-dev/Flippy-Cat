@@ -434,5 +434,22 @@ Object.assign(TRANSLATIONS, {
     "Escolha como você quer ser chamado no jogo.": ["Choose what you want to be called in the game.", "Elige cómo quieres que te llamen en el juego."],
     "Seu nickname": ["Your nickname", "Tu apodo"],
     "CANCELAR": ["CANCEL", "CANCELAR"],
-    "SALVAR": ["SAVE", "GUARDAR"]
+    "SALVAR": ["SAVE", "GUARDAR"],
+
+    // ---------- Instalar o jogo ----------
+    "Instalar jogo": ["Install game", "Instalar juego"],
+    "Instalar o jogo": ["Install the game", "Instalar el juego"],
+    "Instale o Flippy Cat!": ["Install Flippy Cat!", "¡Instala Flippy Cat!"],
+    "Jogue direto da tela inicial, em tela cheia e até sem internet.": ["Play straight from your home screen, in full screen and even offline.", "Juega desde la pantalla de inicio, en pantalla completa e incluso sin internet."],
+    "AGORA NÃO": ["NOT NOW", "AHORA NO"],
+    "INSTALAR": ["INSTALL", "INSTALAR"],
+    "ENTENDI": ["GOT IT", "ENTENDIDO"],
+    "No Safari, toque em Compartilhar (o quadrado com a seta ⬆️) e depois em \"Adicionar à Tela de Início\".": [
+        "In Safari, tap Share (the square with the arrow ⬆️) and then \"Add to Home Screen\".",
+        "En Safari, toca Compartir (el cuadrado con la flecha ⬆️) y luego \"Agregar a inicio\"."
+    ],
+    "Abra o menu do navegador (⋮) e toque em \"Instalar app\" ou \"Adicionar à tela inicial\".": [
+        "Open the browser menu (⋮) and tap \"Install app\" or \"Add to Home screen\".",
+        "Abre el menú del navegador (⋮) y toca \"Instalar aplicación\" o \"Agregar a la pantalla principal\"."
+    ]
 });
