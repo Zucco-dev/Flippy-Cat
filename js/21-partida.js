@@ -58,6 +58,11 @@ function endGame() {
     const modeName = gameMode === "challenge" ? "desafio/" + getTodayChallenge().id : gameMode;
     trackEvent("partida/fim/" + modeName + "/" + scoreBucket(score));
 
+    // Ranking online: só o modo clássico conta.
+    if (gameMode === "classic" && typeof submitRankingScore === "function") {
+        submitRankingScore(score, elapsed);
+    }
+
     startDeathAnimation();
 }
 

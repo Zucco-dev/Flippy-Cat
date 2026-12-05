@@ -13,7 +13,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=14">
 
     <style>
         .menu-hud {
@@ -761,6 +761,14 @@
                             aria-label="Abrir bônus diário"
                         >🎁</button>
                         <button
+                            id="rankingButton"
+                            class="hud-action"
+                            type="button"
+                            title="Ranking"
+                            aria-label="Abrir ranking"
+                            hidden
+                        >🏅</button>
+                        <button
                             id="installButton"
                             class="hud-action"
                             type="button"
@@ -894,6 +902,20 @@
                 <button id="closeSettings" class="close-button" type="button">✕</button>
             </div>
 
+            <div class="settings-card" id="accountCard" hidden>
+                <div class="settings-row settings-row-stack">
+                    <div>
+                        <strong>👤 Conta</strong>
+                        <small id="accountStatus">Entre com Google para salvar seu progresso na nuvem e aparecer no ranking.</small>
+                    </div>
+                    <button type="button" class="google-button" id="accountSignIn">
+                        <svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+                        <span>Entrar com Google</span>
+                    </button>
+                    <button type="button" class="settings-small" id="accountSignOut" hidden>Sair da conta</button>
+                </div>
+            </div>
+
             <div class="settings-card">
                 <div class="settings-row">
                     <div>
@@ -946,6 +968,22 @@
                 </div>
                 <small id="importStatus" class="settings-status"></small>
             </div>
+        </section>
+
+        <section class="missions-panel ranking-panel" id="rankingPanel" hidden>
+            <div class="missions-header">
+                <h2>🏅 RANKING</h2>
+                <button id="closeRanking" class="close-button" type="button">✕</button>
+            </div>
+
+            <div class="ranking-tabs" role="tablist" aria-label="Período do ranking">
+                <button type="button" class="ranking-tab active" id="rankingTabWeek" role="tab" aria-selected="true">Semana</button>
+                <button type="button" class="ranking-tab" id="rankingTabAll" role="tab" aria-selected="false">Geral</button>
+            </div>
+
+            <p class="missions-description" id="rankingInfo">Melhores pontuações do modo clássico.</p>
+            <ol class="ranking-list" id="rankingList"></ol>
+            <div class="ranking-me" id="rankingMe"></div>
         </section>
 
         <section class="missions-panel" id="missionsPanel" hidden>
@@ -1074,37 +1112,95 @@
             </div>
         </div>
 
+        <div
+            class="nickname-modal"
+            id="welcomeModal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="welcomeModalTitle"
+        >
+            <div class="nickname-modal-content welcome-content">
+
+                <div class="nickname-modal-icon">🐱</div>
+
+                <h2 id="welcomeModalTitle">Bem-vindo ao Flippy Cat!</h2>
+
+                <p>Entre com sua conta Google para salvar seu progresso na nuvem, jogar em outros aparelhos sem perder nada e aparecer no ranking.</p>
+
+                <button type="button" class="google-button" id="welcomeGoogle">
+                    <svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+                    <span>Entrar com Google</span>
+                </button>
+
+                <button type="button" class="welcome-later" id="welcomeLater">
+                    Agora não
+                </button>
+
+                <small class="welcome-note" id="welcomeStatus">Você pode entrar depois em ⚙️ Ajustes.</small>
+
+            </div>
+        </div>
+
+        <div
+            class="nickname-modal"
+            id="syncModal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="syncModalTitle"
+        >
+            <div class="nickname-modal-content">
+
+                <div class="nickname-modal-icon">☁️</div>
+
+                <h2 id="syncModalTitle">Qual progresso manter?</h2>
+
+                <p>Sua conta já tem um progresso salvo, diferente do deste aparelho. Escolha qual continuar usando; o outro será substituído.</p>
+
+                <button type="button" class="sync-choice" id="syncUseCloud">
+                    <strong>☁️ Da conta</strong>
+                    <span id="syncCloudInfo"></span>
+                </button>
+
+                <button type="button" class="sync-choice" id="syncUseDevice">
+                    <strong>📱 Deste aparelho</strong>
+                    <span id="syncDeviceInfo"></span>
+                </button>
+
+            </div>
+        </div>
+
         <div class="toast" id="toast"></div>
 
     </main>
 
     <!-- Código do jogo dividido em módulos; a ordem importa. -->
-    <script src="js/00-idiomas.js?v=11" defer></script>
-    <script src="js/00-idiomas-textos.js?v=11" defer></script>
-    <script src="js/00-estatisticas.js?v=11" defer></script>
-    <script src="js/01-base.js?v=11" defer></script>
-    <script src="js/02-audio.js?v=11" defer></script>
-    <script src="js/03-dados.js?v=11" defer></script>
-    <script src="js/04-jogador.js?v=11" defer></script>
-    <script src="js/05-perfil.js?v=11" defer></script>
-    <script src="js/06-loja-cenarios.js?v=11" defer></script>
-    <script src="js/07-skins.js?v=11" defer></script>
-    <script src="js/08-conquistas.js?v=11" defer></script>
-    <script src="js/09-loja.js?v=11" defer></script>
-    <script src="js/10-ajustes.js?v=11" defer></script>
-    <script src="js/11-fim-de-jogo.js?v=11" defer></script>
-    <script src="js/12-menu.js?v=11" defer></script>
-    <script src="js/13-controles.js?v=11" defer></script>
-    <script src="js/14-obstaculos.js?v=11" defer></script>
-    <script src="js/15-modos.js?v=11" defer></script>
-    <script src="js/16-fisica.js?v=11" defer></script>
-    <script src="js/17-cenarios-desenho.js?v=11" defer></script>
-    <script src="js/18-cenarios-lista.js?v=11" defer></script>
-    <script src="js/19-canos.js?v=11" defer></script>
-    <script src="js/20-gato.js?v=11" defer></script>
-    <script src="js/21-partida.js?v=11" defer></script>
-    <script src="js/22-instalar.js?v=11" defer></script>
-    <script src="js/99-inicio.js?v=11" defer></script>
+    <script src="js/00-idiomas.js?v=14" defer></script>
+    <script src="js/00-idiomas-textos.js?v=14" defer></script>
+    <script src="js/00-estatisticas.js?v=14" defer></script>
+    <script src="js/01-base.js?v=14" defer></script>
+    <script src="js/02-audio.js?v=14" defer></script>
+    <script src="js/03-dados.js?v=14" defer></script>
+    <script src="js/04-jogador.js?v=14" defer></script>
+    <script src="js/05-perfil.js?v=14" defer></script>
+    <script src="js/06-loja-cenarios.js?v=14" defer></script>
+    <script src="js/07-skins.js?v=14" defer></script>
+    <script src="js/08-conquistas.js?v=14" defer></script>
+    <script src="js/09-loja.js?v=14" defer></script>
+    <script src="js/10-ajustes.js?v=14" defer></script>
+    <script src="js/11-fim-de-jogo.js?v=14" defer></script>
+    <script src="js/12-menu.js?v=14" defer></script>
+    <script src="js/13-controles.js?v=14" defer></script>
+    <script src="js/14-obstaculos.js?v=14" defer></script>
+    <script src="js/15-modos.js?v=14" defer></script>
+    <script src="js/16-fisica.js?v=14" defer></script>
+    <script src="js/17-cenarios-desenho.js?v=14" defer></script>
+    <script src="js/18-cenarios-lista.js?v=14" defer></script>
+    <script src="js/19-canos.js?v=14" defer></script>
+    <script src="js/20-gato.js?v=14" defer></script>
+    <script src="js/21-partida.js?v=14" defer></script>
+    <script src="js/22-instalar.js?v=14" defer></script>
+    <script src="js/23-conta.js?v=14" defer></script>
+    <script src="js/99-inicio.js?v=14" defer></script>
 
     <script>
         window.addEventListener("load", () => {

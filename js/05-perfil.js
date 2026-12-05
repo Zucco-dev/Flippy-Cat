@@ -87,7 +87,8 @@ function loadPlayer() {
             player.upgrades = {
                 magnet: Math.min(3, Math.floor(validNumber(savedUpgrades.magnet))),
                 slow: Math.min(3, Math.floor(validNumber(savedUpgrades.slow))),
-                luck: Math.min(3, Math.floor(validNumber(savedUpgrades.luck)))
+                luck: Math.min(3, Math.floor(validNumber(savedUpgrades.luck))),
+                shrink: Math.min(3, Math.floor(validNumber(savedUpgrades.shrink)))
             };
 
             player.shopSeenDate = typeof data.shopSeenDate === "string" ? data.shopSeenDate.slice(0, 10) : "";
@@ -177,6 +178,10 @@ function savePlayer() {
 
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(player));
+
+        // Avisa a conta (js/23-conta.js) para mandar o progresso para a nuvem.
+        if (typeof onPlayerSaved === "function") onPlayerSaved();
+
         return true;
     } catch (error) {
         console.warn("Não foi possível salvar os dados.", error);

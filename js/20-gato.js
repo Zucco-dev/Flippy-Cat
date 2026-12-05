@@ -706,7 +706,7 @@ function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0, cosmetics
 
 function drawCat() {
     const skin = SKINS.find(item => item.id === player.selectedSkin) || SKINS[0];
-    drawCatCharacter(ctx, bird.x, bird.y, skin, 0.65, bird.rotation, player.equipped);
+    drawCatCharacter(ctx, bird.x, bird.y, skin, 0.65 * catScale(), bird.rotation, player.equipped);
 }
 
 let menuFlightTime = 0;
@@ -843,6 +843,7 @@ function draw() {
     zenCoins.forEach(drawZenCoin);
 
     drawTrail(ctx, gameTrail, player.equipped.trail);
+    drawBalloon();
 
     // Pisca enquanto está protegido depois de perder o escudo.
     if (powerups.invuln > 0 && Math.floor(elapsed / 90) % 2 === 0) {

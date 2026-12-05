@@ -14,7 +14,7 @@ const player = {
     unlockedScenarios: ["forest"],
     unlockedSkins: [],
     inventory: { shield: 0, slow: 0, magnet: 0 },
-    upgrades: { magnet: 0, slow: 0, luck: 0 },
+    upgrades: { magnet: 0, slow: 0, luck: 0, shrink: 0 },
     shopSeenDate: "",
     dailyDeal: null,
     unlockedCosmetics: [],
@@ -67,7 +67,21 @@ const MAGNET_MS = 8000;
 const SHIELD_INVULN_MS = 1500;
 const SLOW_FACTOR = 0.62;
 
-let powerups = { shield: false, invuln: 0, slow: 0, magnet: 0, slowMax: SLOW_MS, magnetMax: MAGNET_MS };
+const BALLOON_MS = 3000;        // o gato flutua e atravessa os canos
+const BALLOON_EXIT_MS = 800;    // proteção curta quando o balão acaba
+const SHRINK_MS = 6000;         // o gato fica pequeno
+const SHRINK_SCALE = 0.62;
+const STAR_MS = 8000;           // cada vão ganha uma moeda-estrela
+const STAR_COIN_VALUE = 3;
+
+function makePowerups() {
+    return {
+        shield: false, invuln: 0, slow: 0, magnet: 0, balloon: 0, shrink: 0, star: 0,
+        slowMax: SLOW_MS, magnetMax: MAGNET_MS, shrinkMax: SHRINK_MS
+    };
+}
+
+let powerups = makePowerups();
 let revivesThisMatch = 0;
 // Criado em 99-inicio.js: createTrailState() fica em 20-gato.js, que carrega depois.
 let gameTrail = null;
@@ -96,7 +110,10 @@ const MAX_PIPE_SHIFT = 170;
 const POWERUP_INFO = {
     shield: { emoji: "🛡️", color: "120,230,255", toast: t("🛡️ Escudo! Aguenta uma batida.") },
     slow: { emoji: "🐢", color: "140,190,255", toast: t("🐢 Câmera lenta!") },
-    magnet: { emoji: "🧲", color: "255,205,80", toast: t("🧲 Ímã! Moedas em dobro.") }
+    magnet: { emoji: "🧲", color: "255,205,80", toast: t("🧲 Ímã! Moedas em dobro.") },
+    balloon: { emoji: "🎈", color: "255,110,140", toast: t("🎈 Balão! Atravessa os canos por 3 segundos.") },
+    shrink: { emoji: "🌀", color: "150,120,255", toast: t("🌀 Encolheu!") },
+    star: { emoji: "⭐", color: "255,225,90", toast: t("⭐ Estrela dourada!") }
 };
 
 // Melhorias compradas na loja.
@@ -106,6 +123,28 @@ function getSlowDuration() {
 
 function getMagnetDuration() {
     return MAGNET_MS + player.upgrades.magnet * 2000;
+}
+
+function getShrinkDuration() {
+    return SHRINK_MS + player.upgrades.shrink * 1500;
+}
+
+// Tamanho do gato: menor com o Encolher, com uma transição curta para não "pular".
+function catScale() {
+    if (powerups.shrink <= 0) return 1;
+
+    const elapsedShrink = (powerups.shrinkMax || SHRINK_MS) - powerups.shrink;
+    const ease = Math.min(1, elapsedShrink / 250, powerups.shrink / 250);
+
+    return 1 - (1 - SHRINK_SCALE) * Math.max(0, ease);
+}
+
+function catHalfWidth() {
+    return CAT_HALF_WIDTH * catScale();
+}
+
+function catHalfHeight() {
+    return CAT_HALF_HEIGHT * catScale();
 }
 
 function getPickupChance() {
@@ -158,7 +197,7 @@ function vibrate(pattern) {
 }
 
 function resetPowerups() {
-    powerups = { shield: false, invuln: 0, slow: 0, magnet: 0, slowMax: SLOW_MS, magnetMax: MAGNET_MS };
+    powerups = makePowerups();
     pickups = [];
     pipesSincePickup = 0;
     lastPipeTop = null;

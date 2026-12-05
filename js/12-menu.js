@@ -46,7 +46,7 @@ function backToMenu() {
 playButton.addEventListener("click", openGame);
 // Durante a partida o botão pausa; fora dela, volta ao menu.
 backButton.addEventListener("click", () => {
-    if (state === "running") pauseGame();
+    if (state === "running" || resumeCountdownTimer !== null) pauseGame();
     else backToMenu();
 });
 
@@ -117,7 +117,53 @@ function resetGame() {
     draw();
 }
 
+// Contagem 3-2-1 antes de voltar da pausa, para o jogador se preparar.
+const RESUME_STEP_MS = 650;
+let resumeCountdownTimer = null;
+let resumeCountdownElement = null;
+
+function cancelResumeCountdown() {
+    if (resumeCountdownTimer !== null) {
+        clearTimeout(resumeCountdownTimer);
+        resumeCountdownTimer = null;
+    }
+
+    if (resumeCountdownElement) resumeCountdownElement.hidden = true;
+}
+
 function resumeGame() {
+    if (state !== "paused" || resumeCountdownTimer !== null) return;
+
+    hideGameMessage();
+
+    if (!resumeCountdownElement) {
+        resumeCountdownElement = makeElement("div", "resume-countdown");
+        resumeCountdownElement.setAttribute("aria-live", "assertive");
+        gameScreen.append(resumeCountdownElement);
+    }
+
+    let count = 3;
+
+    const tick = () => {
+        if (count === 0) {
+            resumeCountdownTimer = null;
+            resumeCountdownElement.hidden = true;
+            continueAfterPause();
+            return;
+        }
+
+        // Recria o número para a animação recomeçar a cada passo.
+        resumeCountdownElement.hidden = false;
+        resumeCountdownElement.replaceChildren(makeElement("span", "", String(count)));
+        playScoreSound();
+        count--;
+        resumeCountdownTimer = setTimeout(tick, RESUME_STEP_MS);
+    };
+
+    tick();
+}
+
+function continueAfterPause() {
     if (state !== "paused") return;
 
     state = "running";
@@ -128,7 +174,8 @@ function resumeGame() {
 }
 
 function pauseGame() {
-    if (state !== "running") return;
+    // Também pausa de novo se a contagem para continuar estiver rodando.
+    if (state !== "running" && resumeCountdownTimer === null) return;
 
     state = "paused";
     stopGame();
@@ -274,6 +321,8 @@ function startGame() {
 }
 
 function stopGame() {
+    cancelResumeCountdown();
+
     if (animationId !== null) {
         cancelAnimationFrame(animationId);
         animationId = null;
@@ -285,6 +334,9 @@ function stopGame() {
 
 function flap() {
     if (state !== "running") return;
+
+    // Com o balão o gato flutua sozinho; toques não fazem efeito.
+    if (powerups.balloon > 0) return;
 
     bird.velocity = gameMode === "zen" ? ZEN_FLAP : FLAP_FORCE * activeMods.flap;
     playJumpSound();

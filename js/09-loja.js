@@ -27,7 +27,11 @@ const SHOP_UPGRADES = [
     },
     {
         id: "slow", name: t("Câmera lenta longa"), emoji: "🐢", prices: [120, 250, 500],
-        describe: level => t("A câmera lenta dura {n} segundos", { n: 6 + level * 1.5 })
+        describe: level => t("A câmera lenta dura {n} segundos", { n: (6 + level * 1.5).toLocaleString(document.documentElement.lang) })
+    },
+    {
+        id: "shrink", name: t("Encolher duradouro"), emoji: "🌀", prices: [150, 300, 600],
+        describe: level => t("O gato fica pequeno por {n} segundos", { n: (6 + level * 1.5).toLocaleString(document.documentElement.lang) })
     },
     {
         id: "luck", name: t("Sorte de gato"), emoji: "🍀", prices: [200, 400, 800],

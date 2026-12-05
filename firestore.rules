@@ -1,0 +1,59 @@
+rules_version = '2';
+
+// Regras de segurança do Firestore do Flippy Cat.
+// Cole este arquivo inteiro em: Firebase → Firestore Database → Regras → Publicar.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Pontuação do ranking: nome curto, pontos inteiros e compatíveis com o tempo da partida
+    // (no máximo 1 cano a cada 1,4 s, mais uma folga), carimbo de hora do servidor.
+    function validEntry(d) {
+      return d.keys().hasOnly(['name', 'score', 'durationMs', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 24
+        && d.score is int && d.score >= 1 && d.score <= 5000
+        && d.durationMs is int && d.durationMs >= 0 && d.durationMs <= 86400000
+        && d.score * 1400 <= d.durationMs + 4200
+        && d.updatedAt == request.time;
+    }
+
+    function validRankingWrite(uid) {
+      return isOwner(uid) && validEntry(request.resource.data) && (
+        resource == null
+        // Pontuação nova só se for maior, e no máximo uma a cada 5 segundos.
+        || (request.resource.data.score > resource.data.score
+            && request.time > resource.data.updatedAt + duration.value(5, 's'))
+        // Só trocar o nome (mesma pontuação).
+        || (request.resource.data.score == resource.data.score
+            && request.resource.data.durationMs == resource.data.durationMs)
+      );
+    }
+
+    // Progresso salvo de cada jogador: só o dono lê e escreve.
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow write: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['save', 'rev', 'updatedAt'])
+        && request.resource.data.save is string
+        && request.resource.data.save.size() < 200000
+        && request.resource.data.rev is int
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // Ranking geral.
+    match /ranking/{uid} {
+      allow read: if true;
+      allow create, update: if validRankingWrite(uid);
+    }
+
+    // Ranking da semana (ex.: weekly/2026-W49/scores/{uid}).
+    match /weekly/{week}/scores/{uid} {
+      allow read: if true;
+      allow create, update: if week.matches('^[0-9]{4}-W[0-9]{2}$') && validRankingWrite(uid);
+    }
+  }
+}

@@ -1425,6 +1425,190 @@ footer {
     margin-top: 10px;
 }
 
+/* Botão "Entrar com Google" (tela de boas-vindas e Ajustes) */
+.google-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #dadce0;
+    border-radius: 12px;
+    color: #1f1f1f;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    background: #fff;
+    cursor: pointer;
+}
+
+.google-button[hidden] {
+    display: none;
+}
+
+.google-button:active {
+    transform: scale(.97);
+}
+
+.google-button:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+.google-logo {
+    width: 20px;
+    height: 20px;
+    flex: none;
+}
+
+.welcome-content .google-button {
+    margin-top: 4px;
+}
+
+.welcome-later {
+    width: 100%;
+    margin-top: 10px;
+    padding: 11px 8px;
+    border: 0;
+    border-radius: 10px;
+    color: #d8c5ed;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 900;
+    background: #30223e;
+    cursor: pointer;
+}
+
+.welcome-note {
+    display: block;
+    margin-top: 12px;
+    color: #9d8bb8;
+    font-size: 11.5px;
+}
+
+/* Escolha de progresso (conta x aparelho) */
+.sync-choice {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px 14px;
+    border: 1px solid #6b4a99;
+    border-radius: 12px;
+    color: #fff;
+    font-family: inherit;
+    text-align: left;
+    background: #ffffff0f;
+    cursor: pointer;
+}
+
+.sync-choice:hover {
+    border-color: #b58aff;
+    background: #ffffff1c;
+}
+
+.sync-choice strong {
+    display: block;
+    font-size: 14px;
+}
+
+.sync-choice span {
+    display: block;
+    margin-top: 3px;
+    color: #c9b6e6;
+    font-size: 12px;
+}
+
+/* Ranking */
+.ranking-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.ranking-tab {
+    padding: 10px;
+    border: 1px solid #6b4a99;
+    border-radius: 12px;
+    color: #d8c5ed;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 900;
+    background: #ffffff0a;
+    cursor: pointer;
+}
+
+.ranking-tab.active {
+    color: #fff;
+    border-color: transparent;
+    background: linear-gradient(135deg, #8238e8, #a66bff);
+}
+
+.ranking-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ranking-row {
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    padding: 10px 12px;
+    border: 1px solid #ffffff14;
+    border-radius: 12px;
+    background: #ffffff0a;
+}
+
+.ranking-row.mine {
+    border-color: #ffd45a;
+    background: #ffd45a1f;
+}
+
+.ranking-pos {
+    color: #c9b6e6;
+    font-size: 14px;
+    font-weight: 900;
+}
+
+.ranking-name {
+    overflow: hidden;
+    color: #fff;
+    font-weight: 800;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.ranking-score {
+    color: #ffd45a;
+    font-size: 16px;
+}
+
+.ranking-empty {
+    padding: 18px 8px;
+    color: #b8a8ce;
+    font-size: 13px;
+    text-align: center;
+}
+
+.ranking-me {
+    margin-top: 10px;
+}
+
+.ranking-note {
+    margin: 0 0 10px;
+    color: #c9b6e6;
+    font-size: 13px;
+    text-align: center;
+}
+
+.settings-small[hidden] {
+    display: none;
+}
+
 .settings-small {
     padding: 10px 14px;
     border: 1px solid #6b4a99;
@@ -1584,6 +1768,41 @@ footer {
     z-index: 4;
     top: 50%;
     width: min(calc(100% - 32px), 380px);
+}
+
+/* Contagem 3-2-1 ao voltar da pausa */
+.resume-countdown {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    background: rgba(8, 5, 20, .25);
+}
+
+.resume-countdown[hidden] {
+    display: none;
+}
+
+.resume-countdown span {
+    color: #fff;
+    font: 900 110px / 1 Georgia, "Palatino Linotype", "Book Antiqua", serif;
+    text-shadow:
+        3px 0 #0e2a38, -3px 0 #0e2a38, 0 3px #0e2a38, 0 -3px #0e2a38,
+        0 6px 0 #0a1d28, 0 10px 24px rgba(0, 0, 0, .55);
+    animation: countdownPop .65s ease-out both;
+}
+
+@keyframes countdownPop {
+    0% { opacity: 0; transform: scale(1.8); }
+    25% { opacity: 1; transform: scale(1); }
+    80% { opacity: 1; transform: scale(.92); }
+    100% { opacity: 0; transform: scale(.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .resume-countdown span { animation: none; }
 }
 
 .game-hint {

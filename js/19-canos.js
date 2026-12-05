@@ -646,6 +646,9 @@ function drawPipe(pipe) {
 
     if (style.live) style.live(ctx, pipe, x, elapsed);
 
+    drawStarPipeGlow(pipe, x);
+    drawStarCoin(pipe);
+
     if (pipe.special && !pipe.coinCollected) {
         const coinX = pipe.x + PIPE_WIDTH / 2 + (pipe.pullX || 0);
         const coinY = (pipe.top + pipe.bottom) / 2 + (pipe.pullY || 0);

@@ -41,7 +41,7 @@ document.addEventListener("keydown", event => {
 });
 
 document.addEventListener("visibilitychange", () => {
-    if (document.hidden && state === "running") {
+    if (document.hidden && (state === "running" || resumeCountdownTimer !== null)) {
         pauseGame();
     }
 });

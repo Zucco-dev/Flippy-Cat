@@ -21,10 +21,23 @@ function update(delta) {
 
     updateTrail(gameTrail, player.equipped.trail, delta, bird.x - 22, bird.y + 4, currentPipeSpeed);
 
-    bird.velocity += GRAVITY * activeMods.gravity * delta;
-    bird.y += bird.velocity * delta;
+    if (powerups.balloon > 0) {
+        // Balão: o gato sobe suave até a altura de cruzeiro e flutua lá, sem gravidade.
+        const cruiseY = GAME_H * 0.4 + Math.sin(elapsed / 300) * 6;
 
-    bird.rotation = Math.min(0.8, Math.max(-0.45, bird.velocity * 1.5));
+        bird.velocity = 0;
+        bird.y += (cruiseY - bird.y) * Math.min(1, delta * 0.004);
+        bird.rotation += (-0.12 - bird.rotation) * Math.min(1, delta * 0.01);
+    } else {
+        bird.velocity += GRAVITY * activeMods.gravity * delta;
+        bird.y += bird.velocity * delta;
+
+        bird.rotation = Math.min(0.8, Math.max(-0.45, bird.velocity * 1.5));
+    }
+
+    // Tamanho do gato (muda com o Encolher).
+    const halfW = catHalfWidth();
+    const halfH = catHalfHeight();
 
     // A velocidade sobe suavemente; o espaçamento entre canos se mantém.
     currentPipeSpeed += (getTargetPipeSpeed() - currentPipeSpeed) * Math.min(1, delta * 0.002);
@@ -68,8 +81,8 @@ function update(delta) {
                     if (Math.random() < 0.7) addSparks(coinX, coinY, "#ffe58a", 1, 0.05);
                 }
 
-                const closeX = Math.abs(bird.x - coinX) < CAT_HALF_WIDTH + 11;
-                const closeY = Math.abs(bird.y - coinY) < CAT_HALF_HEIGHT + 11;
+                const closeX = Math.abs(bird.x - coinX) < halfW + 11;
+                const closeY = Math.abs(bird.y - coinY) < halfH + 11;
 
                 if (closeX && closeY) {
                     const reward = magnet ? 20 : 10;
@@ -82,6 +95,21 @@ function update(delta) {
                     vibrate(25);
                     burstCoin(coinX, coinY, reward);
                 }
+            }
+        }
+
+        // Moeda-estrela no meio do vão (Estrela dourada).
+        if (pipe.starCoin && !pipe.starTaken) {
+            const starX = pipe.x + PIPE_WIDTH / 2;
+            const starY = (pipe.top + pipe.bottom) / 2;
+
+            if (Math.abs(bird.x - starX) < halfW + 12 && Math.abs(bird.y - starY) < halfH + 12) {
+                pipe.starTaken = true;
+                earnCoin(STAR_COIN_VALUE);
+                addFloatingText(starX + 20, starY - 20, `+${STAR_COIN_VALUE} 🪙`, "#ffd45a");
+                addSparks(starX, starY, "#ffe27a", 12, 0.22);
+                playScoreSound();
+                vibrate(15);
             }
         }
 
@@ -126,8 +154,8 @@ function update(delta) {
 
         if (
             !pickup.taken &&
-            Math.abs(bird.x - pickup.x) < CAT_HALF_WIDTH + 12 &&
-            Math.abs(bird.y - pickup.y) < CAT_HALF_HEIGHT + 12
+            Math.abs(bird.x - pickup.x) < halfW + 12 &&
+            Math.abs(bird.y - pickup.y) < halfH + 12
         ) {
             pickup.taken = true;
             collectPickup(pickup);
@@ -137,20 +165,20 @@ function update(delta) {
     pickups = pickups.filter(pickup => !pickup.taken && pickup.x > -30);
 
     if (
-        bird.y - CAT_HALF_HEIGHT < 0 ||
-        bird.y + CAT_HALF_HEIGHT > GAME_H
+        bird.y - halfH < 0 ||
+        bird.y + halfH > GAME_H
     ) {
         if (!absorbHit("bounds")) return;
     }
 
     for (const pipe of pipes) {
         const overlapsX =
-            bird.x + CAT_HALF_WIDTH > pipe.x &&
-            bird.x - CAT_HALF_WIDTH < pipe.x + PIPE_WIDTH;
+            bird.x + halfW > pipe.x &&
+            bird.x - halfW < pipe.x + PIPE_WIDTH;
 
         const hitsPipe =
-            bird.y - CAT_HALF_HEIGHT < pipe.top ||
-            bird.y + CAT_HALF_HEIGHT > pipe.bottom;
+            bird.y - halfH < pipe.top ||
+            bird.y + halfH > pipe.bottom;
 
         if (overlapsX && hitsPipe) {
             if (!absorbHit("pipe")) return;

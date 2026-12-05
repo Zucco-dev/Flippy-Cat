@@ -1,4 +1,4 @@
-const CACHE_NAME = "flippy-cat-v11";
+const CACHE_NAME = "flippy-cat-v14";
 
 const FILES = [
     "./",
@@ -29,6 +29,7 @@ const FILES = [
     "./js/20-gato.js",
     "./js/21-partida.js",
     "./js/22-instalar.js",
+    "./js/23-conta.js",
     "./js/99-inicio.js",
     "./manifest.json",
     "./icons/icon-192.png",

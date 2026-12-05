@@ -137,7 +137,11 @@ function markInstalled() {
 function maybeAskInstall() {
     if (readFlag(INSTALL_ASKED_KEY) || !canOfferInstall()) return false;
 
-    const busy = menu.hidden || state === "running" ||
+    // Também espera um pouco depois da tela de boas-vindas, para não emendar um aviso no outro.
+    const afterWelcome = typeof welcomeClosedAt === "number" && welcomeClosedAt > 0 &&
+        Date.now() - welcomeClosedAt < 45000;
+
+    const busy = menu.hidden || state === "running" || afterWelcome ||
         document.querySelector(".nickname-modal.active");
 
     if (busy) return false;
