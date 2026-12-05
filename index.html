@@ -13,7 +13,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="stylesheet" href="style.css?v=17">
+    <link rel="stylesheet" href="style.css?v=18">
 
     <style>
         .menu-hud {
@@ -727,6 +727,8 @@
                         Visitante ✏️
                     </button>
 
+                    <div class="hud-champion" id="hudChampion" hidden></div>
+
                     <div class="level-progress">
                         <div class="level-progress-info">
                             <strong>NÍVEL <span id="level">1</span></strong>
@@ -947,6 +949,17 @@
                 </div>
             </div>
 
+            <div class="settings-card">
+                <div class="settings-row settings-row-stack">
+                    <div>
+                        <strong>💬 Sugestões e problemas</strong>
+                        <small>Teve uma ideia ou encontrou um erro? Conta pra gente!</small>
+                    </div>
+                    <a class="feedback-button" id="feedbackLink" href="mailto:flippycatsuporte@gmail.com">✉️ Enviar sugestão</a>
+                    <small class="feedback-email" id="feedbackEmail"></small>
+                </div>
+            </div>
+
             <a class="privacy-link" href="privacidade.html" target="_blank" rel="noopener">📄 Política de Privacidade</a>
 
         </section>
@@ -963,6 +976,7 @@
             </div>
 
             <p class="missions-description" id="rankingInfo">Melhores pontuações do modo clássico.</p>
+            <div class="ranking-champions" id="rankingChampions" hidden></div>
             <ol class="ranking-list" id="rankingList"></ol>
             <div class="ranking-me" id="rankingMe"></div>
         </section>
@@ -1153,38 +1167,66 @@
             </div>
         </div>
 
+        <div
+            class="nickname-modal"
+            id="prizeModal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="prizeModalTitle"
+        >
+            <div class="nickname-modal-content prize-content">
+
+                <div class="nickname-modal-icon" id="prizeModalIcon">🏆</div>
+
+                <h2 id="prizeModalTitle">Prêmio da semana!</h2>
+
+                <p id="prizeModalText"></p>
+
+                <div class="prize-coins" id="prizeModalCoins"></div>
+
+                <small class="welcome-note">Seu nome ganhou uma moldura de campeão nesta semana. 👑</small>
+
+                <div class="nickname-modal-actions">
+                    <button type="button" class="nickname-save" id="prizeModalOk">
+                        OBA! 🎉
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
         <div class="toast" id="toast"></div>
 
     </main>
 
     <!-- Código do jogo dividido em módulos; a ordem importa. -->
-    <script src="js/00-idiomas.js?v=17" defer></script>
-    <script src="js/00-idiomas-textos.js?v=17" defer></script>
-    <script src="js/00-estatisticas.js?v=17" defer></script>
-    <script src="js/01-base.js?v=17" defer></script>
-    <script src="js/02-audio.js?v=17" defer></script>
-    <script src="js/03-dados.js?v=17" defer></script>
-    <script src="js/04-jogador.js?v=17" defer></script>
-    <script src="js/05-perfil.js?v=17" defer></script>
-    <script src="js/06-loja-cenarios.js?v=17" defer></script>
-    <script src="js/07-skins.js?v=17" defer></script>
-    <script src="js/08-conquistas.js?v=17" defer></script>
-    <script src="js/09-loja.js?v=17" defer></script>
-    <script src="js/10-ajustes.js?v=17" defer></script>
-    <script src="js/11-fim-de-jogo.js?v=17" defer></script>
-    <script src="js/12-menu.js?v=17" defer></script>
-    <script src="js/13-controles.js?v=17" defer></script>
-    <script src="js/14-obstaculos.js?v=17" defer></script>
-    <script src="js/15-modos.js?v=17" defer></script>
-    <script src="js/16-fisica.js?v=17" defer></script>
-    <script src="js/17-cenarios-desenho.js?v=17" defer></script>
-    <script src="js/18-cenarios-lista.js?v=17" defer></script>
-    <script src="js/19-canos.js?v=17" defer></script>
-    <script src="js/20-gato.js?v=17" defer></script>
-    <script src="js/21-partida.js?v=17" defer></script>
-    <script src="js/22-instalar.js?v=17" defer></script>
-    <script src="js/23-conta.js?v=17" defer></script>
-    <script src="js/99-inicio.js?v=17" defer></script>
+    <script src="js/00-idiomas.js?v=18" defer></script>
+    <script src="js/00-idiomas-textos.js?v=18" defer></script>
+    <script src="js/00-estatisticas.js?v=18" defer></script>
+    <script src="js/01-base.js?v=18" defer></script>
+    <script src="js/02-audio.js?v=18" defer></script>
+    <script src="js/03-dados.js?v=18" defer></script>
+    <script src="js/04-jogador.js?v=18" defer></script>
+    <script src="js/05-perfil.js?v=18" defer></script>
+    <script src="js/06-loja-cenarios.js?v=18" defer></script>
+    <script src="js/07-skins.js?v=18" defer></script>
+    <script src="js/08-conquistas.js?v=18" defer></script>
+    <script src="js/09-loja.js?v=18" defer></script>
+    <script src="js/10-ajustes.js?v=18" defer></script>
+    <script src="js/11-fim-de-jogo.js?v=18" defer></script>
+    <script src="js/12-menu.js?v=18" defer></script>
+    <script src="js/13-controles.js?v=18" defer></script>
+    <script src="js/14-obstaculos.js?v=18" defer></script>
+    <script src="js/15-modos.js?v=18" defer></script>
+    <script src="js/16-fisica.js?v=18" defer></script>
+    <script src="js/17-cenarios-desenho.js?v=18" defer></script>
+    <script src="js/18-cenarios-lista.js?v=18" defer></script>
+    <script src="js/19-canos.js?v=18" defer></script>
+    <script src="js/20-gato.js?v=18" defer></script>
+    <script src="js/21-partida.js?v=18" defer></script>
+    <script src="js/22-instalar.js?v=18" defer></script>
+    <script src="js/23-conta.js?v=18" defer></script>
+    <script src="js/99-inicio.js?v=18" defer></script>
 
     <script>
         window.addEventListener("load", () => {

@@ -2162,3 +2162,140 @@ footer {
         animation: none;
     }
 }
+
+/* Prêmio da semana: moldura de campeão */
+.hud-champion {
+    display: inline-block;
+    margin: 2px 0 4px;
+    padding: 2px 8px;
+    border: 1px solid #ffd45a;
+    border-radius: 999px;
+    color: #ffe9a8;
+    font-size: 10.5px;
+    font-weight: 900;
+    background: linear-gradient(90deg, #6b4a1a, #3a2410);
+    box-shadow: 0 0 8px #ffc65a66;
+}
+
+.hud-champion[hidden] {
+    display: none;
+}
+
+.hud-champion.champion-2 {
+    border-color: #d8e2ee;
+    color: #eef4fb;
+    background: linear-gradient(90deg, #4a5566, #2a3140);
+    box-shadow: 0 0 8px #d8e2ee55;
+}
+
+.hud-champion.champion-3 {
+    border-color: #e0a070;
+    color: #ffd9bd;
+    background: linear-gradient(90deg, #6b3a1a, #3a2010);
+    box-shadow: 0 0 8px #e0a07055;
+}
+
+.hud-nickname.champion-1,
+.hud-nickname.champion-2,
+.hud-nickname.champion-3 {
+    padding: 2px 8px;
+    border: 2px solid #ffd45a;
+    border-radius: 10px;
+    background: #ffd45a1f;
+}
+
+.hud-nickname.champion-2 {
+    border-color: #d8e2ee;
+    background: #d8e2ee1a;
+}
+
+.hud-nickname.champion-3 {
+    border-color: #e0a070;
+    background: #e0a0701a;
+}
+
+.ranking-row.champion-1,
+.ranking-row.champion-2,
+.ranking-row.champion-3 {
+    border-width: 2px;
+    border-color: #ffd45a;
+    box-shadow: 0 0 10px #ffc65a44;
+}
+
+.ranking-row.champion-2 {
+    border-color: #d8e2ee;
+    box-shadow: 0 0 10px #d8e2ee33;
+}
+
+.ranking-row.champion-3 {
+    border-color: #e0a070;
+    box-shadow: 0 0 10px #e0a07033;
+}
+
+.ranking-crown {
+    margin-left: 5px;
+    font-size: 13px;
+}
+
+.ranking-champions {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid #ffd45a66;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #ffd45a1a, #ffd45a08);
+}
+
+.ranking-champions[hidden] {
+    display: none;
+}
+
+.ranking-champions-title {
+    display: block;
+    margin-bottom: 6px;
+    color: #ffe9a8;
+    font-size: 13px;
+}
+
+.ranking-champion {
+    display: grid;
+    grid-template-columns: 30px 1fr auto;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 0;
+    font-size: 14px;
+}
+
+.prize-coins {
+    margin: 10px 0 4px;
+    color: #ffd45a;
+    font-size: 30px;
+    font-weight: 900;
+    text-shadow: 0 0 12px #ffc65a88;
+}
+
+/* Botão de sugestões nos Ajustes */
+.feedback-button {
+    display: block;
+    margin-top: 10px;
+    padding: 11px 14px;
+    border: 1px solid #c99aff;
+    border-radius: 12px;
+    color: #fff;
+    font-weight: 900;
+    text-align: center;
+    text-decoration: none;
+    background: linear-gradient(180deg, #6b4a99, #4a2f73);
+}
+
+.feedback-button:hover {
+    filter: brightness(1.12);
+}
+
+.feedback-email {
+    display: block;
+    margin-top: 6px;
+    color: #9d8bb8;
+    font-size: 11px;
+    text-align: center;
+    user-select: all;
+}

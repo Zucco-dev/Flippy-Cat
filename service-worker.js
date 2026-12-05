@@ -1,4 +1,4 @@
-const CACHE_NAME = "flippy-cat-v17";
+const CACHE_NAME = "flippy-cat-v18";
 
 const FILES = [
     "./",

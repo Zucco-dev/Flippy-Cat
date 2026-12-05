@@ -21,6 +21,8 @@ const player = {
     equipped: { trail: "", hat: "", glasses: "", bow: "" },
     zen: { date: "", coins: 0, totalSeconds: 0 },
     challenge: { date: "", done: false, best: 0, streak: 0, lastDoneDate: "" },
+    // Prêmio do ranking semanal já resgatado: { week: "2026-W49", place: 1 a 3 }.
+    weeklyPrize: null,
 
     matches: 0,
     restarts: 0,

@@ -441,6 +441,7 @@ async function startCloudSync() {
             // Conta nova: o progresso deste aparelho vira o da conta.
             cloudReady = true;
             await uploadCloudSave(true);
+            onCloudReady();
             return;
         }
 
@@ -458,6 +459,7 @@ async function startCloudSync() {
 
             cloudReady = true;
             uploadCloudSave().catch(() => {});
+            onCloudReady();
             return;
         }
 
@@ -495,6 +497,7 @@ function applyCloudSave(cloud) {
         // Já era o mesmo progresso: não precisa recarregar.
         progressLocked = false;
         cloudReady = true;
+        onCloudReady();
         return;
     }
 
@@ -525,7 +528,160 @@ syncUseDeviceButton.addEventListener("click", async () => {
     cloudReady = true;
     await uploadCloudSave(true).catch(() => {});
     showToast(t("☁️ Progresso deste aparelho salvo na conta!"));
+    onCloudReady();
 });
+
+// Progresso da conta e do aparelho combinados: agora dá para entregar prêmios.
+function onCloudReady() {
+    updateChampionBadge();
+    setTimeout(() => checkWeeklyPrize().catch(() => {}), 1500);
+}
+
+// ========================================
+// PRÊMIO DA SEMANA
+// ========================================
+//
+// Os 3 primeiros do ranking semanal ganham moedas e uma moldura de campeão,
+// que fica no nome durante a semana seguinte.
+
+const WEEKLY_PRIZES = [300, 200, 100];
+const CHAMPIONS_CACHE_KEY = "flippyCatChampions";
+const CHAMPION_MEDALS = ["🥇", "🥈", "🥉"];
+const prizeModal = $("prizeModal");
+const hudChampion = $("hudChampion");
+const rankingChampions = $("rankingChampions");
+let championsLoading = null;
+
+function previousWeekKey() {
+    return currentWeekKey(new Date(Date.now() - 7 * 86400000));
+}
+
+function championTitle(place) {
+    return [t("Campeão da semana"), t("2º lugar da semana"), t("3º lugar da semana")][place - 1];
+}
+
+// Top 3 da semana passada (guardado no aparelho: o resultado não muda mais).
+function loadLastWeekChampions() {
+    const week = previousWeekKey();
+
+    try {
+        const cached = JSON.parse(readText(CHAMPIONS_CACHE_KEY) || "{}");
+
+        if (cached.week === week && Array.isArray(cached.list)) return Promise.resolve(cached.list);
+    } catch (error) {
+        // Cache estragado: busca de novo.
+    }
+
+    if (championsLoading) return championsLoading;
+
+    championsLoading = loadFirebase()
+        .then(({ dbModule }) => dbModule.getDocs(dbModule.query(
+            dbModule.collection(firestoreDb, "weekly", week, "scores"),
+            dbModule.orderBy("score", "desc"),
+            dbModule.limit(3)
+        )))
+        .then(snap => {
+            const list = [];
+
+            snap.forEach(entry => list.push({
+                uid: entry.id,
+                name: String(entry.data().name || "?").slice(0, 20),
+                score: Number(entry.data().score) || 0
+            }));
+
+            writeText(CHAMPIONS_CACHE_KEY, JSON.stringify({ week, list }));
+            return list;
+        })
+        .finally(() => {
+            championsLoading = null;
+        });
+
+    return championsLoading;
+}
+
+async function checkWeeklyPrize() {
+    if (!accountUser || !cloudReady) return;
+
+    const week = previousWeekKey();
+
+    if (player.weeklyPrize && player.weeklyPrize.week === week) return;
+
+    const champions = await loadLastWeekChampions();
+    const place = champions.findIndex(entry => entry.uid === accountUser.uid) + 1;
+
+    if (!place || !accountUser || !cloudReady) return;
+    if (player.weeklyPrize && player.weeklyPrize.week === week) return;
+
+    const prize = WEEKLY_PRIZES[place - 1];
+
+    player.weeklyPrize = { week, place };
+    player.coins += prize;
+    savePlayer();
+    updateCoinsDisplay();
+    updateChampionBadge();
+    trackEvent("ranking/premio/" + place);
+
+    $("prizeModalIcon").textContent = CHAMPION_MEDALS[place - 1];
+    $("prizeModalText").textContent = t("Você ficou em {place}º lugar no ranking da semana passada!", { place });
+    $("prizeModalCoins").textContent = `+${prize} 🪙`;
+    prizeModal.classList.add("active");
+    playPowerupSound();
+    vibrate([40, 60, 40]);
+}
+
+function closePrizeModal() {
+    prizeModal.classList.remove("active");
+}
+
+// Moldura no nome do jogador durante a semana seguinte ao prêmio.
+function updateChampionBadge() {
+    const prize = player.weeklyPrize;
+    const active = Boolean(prize && prize.week === previousWeekKey());
+
+    const nickname = $("hudNickname");
+
+    hudChampion.hidden = !active;
+    nickname.classList.remove("champion-1", "champion-2", "champion-3");
+    hudChampion.classList.remove("champion-1", "champion-2", "champion-3");
+
+    if (active) {
+        nickname.classList.add("champion-" + prize.place);
+        hudChampion.classList.add("champion-" + prize.place);
+    }
+
+    if (active) hudChampion.textContent = `${CHAMPION_MEDALS[prize.place - 1]} ${championTitle(prize.place)}`;
+}
+
+// Bloco "Campeões da semana passada" no topo do ranking semanal.
+// Devolve os campeões para a lista também marcar o nome deles.
+async function renderLastWeekChampions(period) {
+    let champions = [];
+
+    try {
+        champions = await loadLastWeekChampions();
+    } catch (error) {
+        return [];
+    }
+
+    if (period !== "week" || period !== rankingPeriod || !champions.length) return champions;
+
+    rankingChampions.replaceChildren(
+        makeElement("strong", "ranking-champions-title", t("🏆 Campeões da semana passada")),
+        ...champions.map((entry, index) => {
+            const row = makeElement("div", "ranking-champion champion-" + (index + 1));
+
+            row.append(
+                makeElement("span", "", CHAMPION_MEDALS[index]),
+                makeElement("span", "ranking-name", entry.name),
+                makeElement("b", "ranking-score", String(entry.score))
+            );
+            return row;
+        })
+    );
+    rankingChampions.hidden = false;
+
+    return champions;
+}
 
 // ========================================
 // RANKING
@@ -684,13 +840,21 @@ function setRankingPeriod(period) {
     renderRanking();
 }
 
-function rankingRow(position, name, score, mine) {
-    const item = makeElement("li", "ranking-row" + (mine ? " mine" : ""));
+function rankingRow(position, name, score, mine, championPlace = 0) {
+    const item = makeElement("li", "ranking-row" + (mine ? " mine" : "") + (championPlace ? " champion-" + championPlace : ""));
     const medal = ["🥇", "🥈", "🥉"][position - 1];
+    const nameCell = makeElement("span", "ranking-name", name);
+
+    if (championPlace) {
+        const crown = makeElement("span", "ranking-crown", "👑");
+
+        crown.title = championTitle(championPlace);
+        nameCell.append(crown);
+    }
 
     item.append(
         makeElement("span", "ranking-pos", medal || `#${position}`),
-        makeElement("span", "ranking-name", name),
+        nameCell,
         makeElement("b", "ranking-score", String(score))
     );
 
@@ -715,22 +879,27 @@ async function renderRanking() {
     const period = rankingPeriod;
 
     rankingInfo.textContent = period === "week"
-        ? t("Melhores do modo clássico nesta semana. Recomeça toda segunda-feira.")
+        ? t("Melhores do modo clássico nesta semana. Recomeça toda segunda-feira. O top 3 ganha 300, 200 e 100 moedas!")
         : t("Melhores do modo clássico de todos os tempos.");
     rankingList.replaceChildren(makeElement("li", "ranking-empty", t("Carregando...")));
     rankingMe.replaceChildren();
+    rankingChampions.hidden = true;
 
     try {
         const { dbModule } = await loadFirebase();
-        const top = await dbModule.getDocs(dbModule.query(
-            rankingCollection(period),
-            dbModule.orderBy("score", "desc"),
-            dbModule.limit(RANKING_SIZE)
-        ));
+        const [top, champions] = await Promise.all([
+            dbModule.getDocs(dbModule.query(
+                rankingCollection(period),
+                dbModule.orderBy("score", "desc"),
+                dbModule.limit(RANKING_SIZE)
+            )),
+            renderLastWeekChampions(period)
+        ]);
 
         if (period !== rankingPeriod || rankingPanel.hidden) return;
 
         const uid = accountUser && accountUser.uid;
+        const championPlace = id => champions.findIndex(entry => entry.uid === id) + 1;
         let myPosition = 0;
         let position = 0;
         const rows = [];
@@ -740,7 +909,7 @@ async function renderRanking() {
 
             position++;
             if (entry.id === uid) myPosition = position;
-            rows.push(rankingRow(position, String(data.name || "?").slice(0, 20), Number(data.score) || 0, entry.id === uid));
+            rows.push(rankingRow(position, String(data.name || "?").slice(0, 20), Number(data.score) || 0, entry.id === uid, championPlace(entry.id)));
         });
 
         rankingList.replaceChildren(...(rows.length
@@ -772,7 +941,7 @@ async function renderRanking() {
 
         if (period !== rankingPeriod) return;
 
-        rankingMe.replaceChildren(rankingRow(ahead.data().count + 1, rankingName(), myScore, true));
+        rankingMe.replaceChildren(rankingRow(ahead.data().count + 1, rankingName(), myScore, true, championPlace(uid)));
     } catch (error) {
         if (period !== rankingPeriod) return;
 
@@ -812,6 +981,35 @@ rankingButton.addEventListener("click", openRanking);
 closeRankingButton.addEventListener("click", closeRanking);
 rankingTabWeek.addEventListener("click", () => setRankingPeriod("week"));
 rankingTabAll.addEventListener("click", () => setRankingPeriod("all"));
+$("prizeModalOk").addEventListener("click", closePrizeModal);
+prizeModal.addEventListener("keydown", event => {
+    if (event.key === "Escape") closePrizeModal();
+});
+
+// Botão "Enviar sugestão": abre o e-mail já com versão, idioma e tipo de aparelho
+// (nada pessoal) para facilitar achar o problema.
+(function setupFeedbackLink() {
+    const email = "flippycatsuporte@gmail.com";
+    const script = document.querySelector('script[src*="23-conta.js"]');
+    const versionMatch = script && script.getAttribute("src").match(/[?&]v=(\d+)/);
+    const agent = navigator.userAgent || "";
+    const device = /android/i.test(agent) ? "Android"
+        : /iphone|ipad|ipod/i.test(agent) ? "iPhone/iPad"
+        : t("Computador");
+    const body = [
+        t("Escreva aqui sua sugestão ou o problema que encontrou:"),
+        "",
+        "",
+        "---",
+        `${t("Versão")}: v${versionMatch ? versionMatch[1] : "?"}`,
+        `${t("Idioma")}: ${currentLanguage}`,
+        `${t("Aparelho")}: ${device}`
+    ].join("\n");
+
+    $("feedbackLink").href = `mailto:${email}?subject=${encodeURIComponent(t("Sugestão para o Flippy Cat"))}&body=${encodeURIComponent(body)}`;
+    $("feedbackLink").addEventListener("click", () => trackEvent("sugestao/abriu"));
+    $("feedbackEmail").textContent = email;
+})();
 
 // Ao sair do jogo ou trocar de app, manda na hora o que faltar.
 document.addEventListener("visibilitychange", () => {
@@ -829,6 +1027,7 @@ document.addEventListener("visibilitychange", () => {
 $("confirmNickname").addEventListener("click", () => setTimeout(updateRankingName, 300));
 
 updateAccountUi();
+updateChampionBadge();
 
 if (accountAvailable()) {
     if (readFlag(CLOUD_LOADED_KEY)) {

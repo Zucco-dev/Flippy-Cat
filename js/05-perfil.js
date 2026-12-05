@@ -139,6 +139,13 @@ function loadPlayer() {
                 lastDoneDate: typeof savedChallenge.lastDoneDate === "string" ? savedChallenge.lastDoneDate.slice(0, 10) : ""
             };
 
+            const prize = data.weeklyPrize;
+
+            player.weeklyPrize = prize && typeof prize === "object" &&
+                typeof prize.week === "string" && [1, 2, 3].includes(prize.place)
+                ? { week: prize.week.slice(0, 10), place: prize.place }
+                : null;
+
             player.skinsUsed = Array.isArray(data.skinsUsed)
                 ? [...new Set(data.skinsUsed.filter(id =>
                     SKINS.some(s => s.id === id)
