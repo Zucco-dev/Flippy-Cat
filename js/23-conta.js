@@ -552,6 +552,13 @@ const hudChampion = $("hudChampion");
 const rankingChampions = $("rankingChampions");
 let championsLoading = null;
 
+// Segunda-feira 00:00 (UTC) desta semana, em milissegundos.
+function startOfCurrentWeek(now = new Date()) {
+    const weekday = now.getUTCDay() || 7;
+
+    return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (weekday - 1));
+}
+
 function previousWeekKey() {
     return currentWeekKey(new Date(Date.now() - 7 * 86400000));
 }
@@ -578,16 +585,28 @@ function loadLastWeekChampions() {
         .then(({ dbModule }) => dbModule.getDocs(dbModule.query(
             dbModule.collection(firestoreDb, "weekly", week, "scores"),
             dbModule.orderBy("score", "desc"),
-            dbModule.limit(3)
+            dbModule.limit(20)
         )))
         .then(snap => {
+            // Pontuação enviada depois que a semana acabou não vale (seria trapaça).
+            // 2 minutos de folga para a partida que terminou bem na virada.
+            const weekEnd = startOfCurrentWeek() + 2 * 60000;
             const list = [];
 
-            snap.forEach(entry => list.push({
-                uid: entry.id,
-                name: String(entry.data().name || "?").slice(0, 20),
-                score: Number(entry.data().score) || 0
-            }));
+            snap.forEach(entry => {
+                const data = entry.data();
+                const sentAt = data.updatedAt && typeof data.updatedAt.toMillis === "function"
+                    ? data.updatedAt.toMillis()
+                    : Infinity;
+
+                if (list.length >= 3 || sentAt > weekEnd) return;
+
+                list.push({
+                    uid: entry.id,
+                    name: String(data.name || "?").slice(0, 20),
+                    score: Number(data.score) || 0
+                });
+            });
 
             writeText(CHAMPIONS_CACHE_KEY, JSON.stringify({ week, list }));
             return list;
