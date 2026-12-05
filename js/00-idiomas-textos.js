@@ -212,6 +212,16 @@ Object.assign(TRANSLATIONS, {
     "Sua conta já tem um progresso salvo, diferente do deste aparelho. Escolha qual continuar usando; o outro será substituído.": ["Your account already has saved progress that differs from this device's. Choose which one to keep; the other will be replaced.", "Tu cuenta ya tiene un progreso guardado, distinto al de este dispositivo. Elige cuál seguir usando; el otro será reemplazado."],
     "☁️ Da conta": ["☁️ From the account", "☁️ De la cuenta"],
     "📱 Deste aparelho": ["📱 From this device", "📱 De este dispositivo"],
+    "Esse nickname não é permitido. Escolha outro, por favor. 🙏": ["That nickname isn't allowed. Please choose another one. 🙏", "Ese nickname no está permitido. Elige otro, por favor. 🙏"],
+    "Excluir sua conta e seus dados?\n\nIsso apaga para sempre o progresso salvo na nuvem e suas pontuações no ranking. O progresso deste aparelho continua aqui.\n\nEssa ação não pode ser desfeita.": [
+        "Delete your account and data?\n\nThis permanently deletes your cloud progress and your leaderboard scores. The progress on this device stays here.\n\nThis can't be undone.",
+        "¿Eliminar tu cuenta y tus datos?\n\nEsto borra para siempre el progreso guardado en la nube y tus puntuaciones del ranking. El progreso de este dispositivo se queda aquí.\n\nEsta acción no se puede deshacer."
+    ],
+    "Sua conta e seus dados foram excluídos.": ["Your account and data were deleted.", "Tu cuenta y tus datos fueron eliminados."],
+    "Não deu para excluir agora. Tente de novo mais tarde.": ["Couldn't delete right now. Try again later.", "No se pudo eliminar ahora. Inténtalo más tarde."],
+    "🗑️ Excluir conta e dados": ["🗑️ Delete account and data", "🗑️ Eliminar cuenta y datos"],
+    "📄 Política de Privacidade": ["📄 Privacy Policy", "📄 Política de Privacidad"],
+    "Menores de 12 anos: peçam ajuda a um responsável antes de entrar.": ["Under 12? Ask a parent or guardian for help before signing in.", "¿Menor de 12 años? Pide ayuda a un adulto responsable antes de entrar."],
     "Bem-vindo ao Flippy Cat!": ["Welcome to Flippy Cat!", "¡Bienvenido a Flippy Cat!"],
     "Entre com sua conta Google para salvar seu progresso na nuvem, jogar em outros aparelhos sem perder nada e aparecer no ranking.": ["Sign in with your Google account to save your progress in the cloud, play on other devices without losing anything, and appear on the leaderboard.", "Inicia sesión con tu cuenta de Google para guardar tu progreso en la nube, jugar en otros dispositivos sin perder nada y aparecer en el ranking."],
     "Entrar com Google": ["Sign in with Google", "Iniciar sesión con Google"],
@@ -350,20 +360,6 @@ Object.assign(TRANSLATIONS, {
     "Moedas, itens ou até uma skin rara!": ["Coins, items or even a rare skin!", "¡Monedas, objetos o incluso una skin rara!"],
     "💖 Dica: ao perder com 3 pontos ou mais, você pode gastar moedas para continuar a partida.": ["💖 Tip: if you lose with 3 points or more, you can spend coins to keep playing.", "💖 Consejo: si pierdes con 3 puntos o más, puedes gastar monedas para seguir jugando."],
 
-    // ---------- Backup do progresso ----------
-    "Esse código não parece ser do Flippy Cat.": ["This code doesn't look like it's from Flippy Cat.", "Este código no parece ser de Flippy Cat."],
-    "O código está incompleto ou foi alterado. Copie de novo.": ["The code is incomplete or was changed. Copy it again.", "El código está incompleto o fue modificado. Cópialo de nuevo."],
-    "Não consegui ler esse código.": ["Couldn't read this code.", "No pude leer este código."],
-    "Esse código não tem um progresso válido.": ["This code doesn't have valid progress.", "Este código no tiene un progreso válido."],
-    "Código gerado! Copie ou baixe e guarde bem.": ["Code created! Copy or download it and keep it safe.", "¡Código generado! Cópialo o descárgalo y guárdalo bien."],
-    "Código copiado! 📋": ["Code copied! 📋", "¡Código copiado! 📋"],
-    "Restaurar este progresso?\n\nMoedas: {coins}\nRecorde: {record}\n\nO progresso atual deste aparelho será substituído.": [
-        "Restore this progress?\n\nCoins: {coins}\nRecord: {record}\n\nThe current progress on this device will be replaced.",
-        "¿Restaurar este progreso?\n\nMonedas: {coins}\nRécord: {record}\n\nEl progreso actual de este dispositivo será reemplazado."
-    ],
-    "✅ Progresso restaurado! Recarregando...": ["✅ Progress restored! Reloading...", "✅ ¡Progreso restaurado! Recargando..."],
-    "Arquivo carregado. Toque em RESTAURAR.": ["File loaded. Tap RESTORE.", "Archivo cargado. Toca RESTAURAR."],
-
     // ---------- Fim de jogo e pausa ----------
     "💖 Segunda chance! Boa sorte!": ["💖 Second chance! Good luck!", "💖 ¡Segunda oportunidad! ¡Suerte!"],
     "Desafio concluído!": ["Challenge complete!", "¡Desafío completado!"],
@@ -453,21 +449,6 @@ Object.assign(TRANSLATIONS, {
     "🌐 Idioma": ["🌐 Language", "🌐 Idioma"],
     "Muda os textos do jogo. A página recarrega rapidinho.": ["Changes the game's text. The page reloads quickly.", "Cambia los textos del juego. La página se recarga rápidamente."],
     "Idioma": ["Language", "Idioma"],
-    "💾 Salvar progresso": ["💾 Save progress", "💾 Guardar progreso"],
-    "Gere um código com tudo o que você conquistou (moedas, skins, cenários, recorde e conquistas). Guarde em um lugar seguro: com ele dá para restaurar em outro celular ou depois de limpar o navegador.": [
-        "Create a code with everything you've earned (coins, skins, worlds, record and achievements). Keep it somewhere safe: you can use it to restore on another phone or after clearing your browser.",
-        "Genera un código con todo lo que conseguiste (monedas, skins, escenarios, récord y logros). Guárdalo en un lugar seguro: con él puedes restaurar en otro móvil o después de limpiar el navegador."
-    ],
-    "GERAR CÓDIGO": ["CREATE CODE", "GENERAR CÓDIGO"],
-    "Código do progresso": ["Progress code", "Código del progreso"],
-    "📋 Copiar": ["📋 Copy", "📋 Copiar"],
-    "⬇️ Baixar arquivo": ["⬇️ Download file", "⬇️ Descargar archivo"],
-    "📥 Restaurar progresso": ["📥 Restore progress", "📥 Restaurar progreso"],
-    "Cole um código salvo (ou escolha o arquivo). Atenção: isso substitui o progresso atual deste aparelho.": ["Paste a saved code (or choose the file). Warning: this replaces the current progress on this device.", "Pega un código guardado (o elige el archivo). Atención: esto reemplaza el progreso actual de este dispositivo."],
-    "Cole o código aqui": ["Paste the code here", "Pega el código aquí"],
-    "Código para restaurar": ["Code to restore", "Código para restaurar"],
-    "RESTAURAR": ["RESTORE", "RESTAURAR"],
-    "📁 Escolher arquivo": ["📁 Choose file", "📁 Elegir archivo"],
     "📋 MISSÕES DIÁRIAS": ["📋 DAILY MISSIONS", "📋 MISIONES DIARIAS"],
     "Complete os desafios de hoje para ganhar moedas!": ["Complete today's tasks to earn coins!", "¡Completa los retos de hoy para ganar monedas!"],
     "🌞 BÔNUS DIÁRIO": ["🌞 DAILY BONUS", "🌞 BONO DIARIO"],

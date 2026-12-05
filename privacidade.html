@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flippy Cat · Política de Privacidade</title>
+    <meta name="robots" content="index,follow">
+    <style>
+        :root { color-scheme: dark; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 24px 16px 48px;
+            color: #ece4f8;
+            font: 15px/1.6 "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: radial-gradient(circle at 50% 0%, #2a1748, #100b1c 60%);
+            background-attachment: fixed;
+        }
+        main { max-width: 720px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 20px; }
+        header .cat { font-size: 44px; }
+        h1 { margin: 6px 0 4px; font-size: 24px; color: #fff; }
+        .updated { color: #a998c4; font-size: 13px; }
+        .langs { display: flex; justify-content: center; gap: 8px; margin: 14px 0 6px; }
+        .langs button {
+            padding: 7px 14px;
+            border: 1px solid #6b4a99;
+            border-radius: 10px;
+            color: #e4d3ff;
+            font: inherit;
+            font-size: 13px;
+            font-weight: 800;
+            background: #ffffff0f;
+            cursor: pointer;
+        }
+        .langs button.active { color: #fff; border-color: transparent; background: linear-gradient(135deg, #8238e8, #a66bff); }
+        section.card {
+            margin-bottom: 14px;
+            padding: 16px 18px;
+            border: 1px solid #ffffff17;
+            border-radius: 16px;
+            background: #ffffff0a;
+        }
+        h2 { margin: 0 0 8px; font-size: 17px; color: #fff; }
+        p, li { color: #d6c9ea; }
+        p { margin: 0 0 8px; }
+        ul { margin: 0; padding-left: 20px; }
+        li { margin-bottom: 4px; }
+        strong { color: #fff; }
+        a { color: #c9a7ff; }
+        .back { display: block; margin-top: 20px; text-align: center; font-weight: 800; }
+        [data-lang] { display: none; }
+        [data-lang].show { display: block; }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <div class="cat">🐱</div>
+        <h1 data-lang="pt">Política de Privacidade</h1>
+        <h1 data-lang="en">Privacy Policy</h1>
+        <h1 data-lang="es">Política de Privacidad</h1>
+        <div class="updated" data-lang="pt">Flippy Cat · Atualizada em 5 de dezembro de 2026</div>
+        <div class="updated" data-lang="en">Flippy Cat · Last updated December 5, 2026</div>
+        <div class="updated" data-lang="es">Flippy Cat · Actualizada el 5 de diciembre de 2026</div>
+        <div class="langs" role="group" aria-label="Idioma / Language">
+            <button type="button" data-set-lang="pt">Português</button>
+            <button type="button" data-set-lang="en">English</button>
+            <button type="button" data-set-lang="es">Español</button>
+        </div>
+    </header>
+
+    <!-- ===================== PORTUGUÊS ===================== -->
+    <div data-lang="pt">
+        <section class="card">
+            <h2>1. Quem somos</h2>
+            <p>O Flippy Cat é um jogo gratuito feito por um desenvolvedor independente. Esta política explica, de forma simples, quais dados o jogo usa, para quê e quais são os seus direitos, de acordo com a Lei Geral de Proteção de Dados (LGPD – Lei 13.709/2018).</p>
+            <p>Contato para assuntos de privacidade: <strong class="contact-email"></strong></p>
+        </section>
+
+        <section class="card">
+            <h2>2. Quais dados usamos</h2>
+            <ul>
+                <li><strong>Sem login:</strong> o seu progresso (moedas, skins, recorde, conquistas e ajustes) fica salvo só no seu aparelho. Não recebemos nada disso.</li>
+                <li><strong>Com login Google (opcional):</strong> recebemos do Google o seu nome, e-mail, foto e um código de identificação da conta. Guardamos também o seu progresso no jogo, para você não perder nada ao trocar de aparelho.</li>
+                <li><strong>Ranking:</strong> se você estiver conectado e jogar o modo clássico, o seu <strong>nickname do jogo</strong> e a sua pontuação aparecem publicamente no ranking. O seu nome real e o seu e-mail <strong>nunca</strong> aparecem.</li>
+                <li><strong>Estatísticas anônimas:</strong> contamos eventos como "partida iniciada" ou "item comprado" para melhorar o jogo, usando o Umami. Isso não usa cookies, não identifica você e não guarda dados pessoais.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>3. Para que usamos</h2>
+            <ul>
+                <li>Salvar e recuperar o seu progresso em qualquer aparelho.</li>
+                <li>Mostrar o ranking de pontuações.</li>
+                <li>Entender como o jogo é usado e deixá-lo mais divertido e equilibrado.</li>
+            </ul>
+            <p>Não vendemos os seus dados, não mostramos anúncios e não usamos os seus dados para marketing.</p>
+        </section>
+
+        <section class="card">
+            <h2>4. Bases legais</h2>
+            <ul>
+                <li><strong>Consentimento:</strong> o login é opcional; você escolhe entrar com a sua conta Google.</li>
+                <li><strong>Legítimo interesse:</strong> estatísticas anônimas para melhorar o jogo.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>5. Com quem os dados são compartilhados</h2>
+            <ul>
+                <li><strong>Google (Firebase):</strong> faz o login e guarda o progresso e o ranking.</li>
+                <li><strong>Umami:</strong> recebe só as estatísticas anônimas.</li>
+                <li><strong>Netlify:</strong> hospeda o site do jogo.</li>
+            </ul>
+            <p>Esses serviços podem guardar dados em servidores fora do Brasil, seguindo as suas próprias regras de segurança e privacidade.</p>
+        </section>
+
+        <section class="card">
+            <h2>6. Por quanto tempo guardamos</h2>
+            <p>Os dados da conta ficam guardados enquanto você usar o jogo. Você pode apagar tudo quando quiser (veja abaixo).</p>
+        </section>
+
+        <section class="card">
+            <h2>7. Os seus direitos</h2>
+            <p>Pela LGPD, você pode pedir para confirmar, ver, corrigir ou apagar os seus dados, e retirar o seu consentimento a qualquer momento.</p>
+            <ul>
+                <li><strong>Apagar tudo pelo jogo:</strong> ⚙️ Ajustes → 👤 Conta → <strong>Excluir conta e dados</strong>. Isso apaga o progresso na nuvem, as suas pontuações no ranking e a sua conta.</li>
+                <li><strong>Trocar o nickname:</strong> toque no seu nome no menu.</li>
+                <li><strong>Outros pedidos:</strong> escreva para <strong class="contact-email"></strong>.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>8. Crianças</h2>
+            <p>O jogo pode ser jogado sem login e sem enviar nenhum dado pessoal. Menores de 12 anos só devem entrar com uma conta Google com a autorização e o acompanhamento de um responsável. Se você é responsável e quer apagar os dados de uma criança, use a opção "Excluir conta e dados" ou fale conosco.</p>
+        </section>
+
+        <section class="card">
+            <h2>9. Segurança</h2>
+            <p>Os dados viajam sempre criptografados (HTTPS). No banco de dados, cada jogador só consegue ler e alterar o próprio progresso. Mesmo assim, nenhum sistema é 100% seguro; se acontecer algum incidente que afete você, avisaremos.</p>
+        </section>
+
+        <section class="card">
+            <h2>10. Mudanças nesta política</h2>
+            <p>Se esta política mudar, a data no topo será atualizada. Mudanças importantes serão avisadas dentro do jogo.</p>
+        </section>
+    </div>
+
+    <!-- ===================== ENGLISH ===================== -->
+    <div data-lang="en">
+        <section class="card">
+            <h2>1. Who we are</h2>
+            <p>Flippy Cat is a free game made by an independent developer. This policy explains, in simple terms, what data the game uses, why, and what your rights are, in line with Brazil's General Data Protection Law (LGPD – Law 13.709/2018).</p>
+            <p>Privacy contact: <strong class="contact-email"></strong></p>
+        </section>
+
+        <section class="card">
+            <h2>2. What data we use</h2>
+            <ul>
+                <li><strong>Without signing in:</strong> your progress (coins, skins, best score, achievements and settings) is stored only on your device. We receive none of it.</li>
+                <li><strong>With Google sign-in (optional):</strong> Google shares your name, email, photo and an account ID with us. We also store your game progress so you don't lose anything when you switch devices.</li>
+                <li><strong>Leaderboard:</strong> if you're signed in and play classic mode, your <strong>in-game nickname</strong> and score appear publicly on the leaderboard. Your real name and email <strong>never</strong> appear.</li>
+                <li><strong>Anonymous statistics:</strong> we count events such as "game started" or "item bought" to improve the game, using Umami. It uses no cookies, doesn't identify you and stores no personal data.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>3. Why we use it</h2>
+            <ul>
+                <li>To save and restore your progress on any device.</li>
+                <li>To show the score leaderboard.</li>
+                <li>To understand how the game is played and make it more fun and balanced.</li>
+            </ul>
+            <p>We don't sell your data, we don't show ads and we don't use your data for marketing.</p>
+        </section>
+
+        <section class="card">
+            <h2>4. Legal bases</h2>
+            <ul>
+                <li><strong>Consent:</strong> signing in is optional; you choose to use your Google account.</li>
+                <li><strong>Legitimate interest:</strong> anonymous statistics to improve the game.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>5. Who the data is shared with</h2>
+            <ul>
+                <li><strong>Google (Firebase):</strong> handles sign-in and stores progress and the leaderboard.</li>
+                <li><strong>Umami:</strong> receives only the anonymous statistics.</li>
+                <li><strong>Netlify:</strong> hosts the game's website.</li>
+            </ul>
+            <p>These services may store data on servers outside Brazil, under their own security and privacy rules.</p>
+        </section>
+
+        <section class="card">
+            <h2>6. How long we keep it</h2>
+            <p>Account data is kept while you use the game. You can delete everything at any time (see below).</p>
+        </section>
+
+        <section class="card">
+            <h2>7. Your rights</h2>
+            <p>You can ask to confirm, access, correct or delete your data, and withdraw your consent at any time.</p>
+            <ul>
+                <li><strong>Delete everything in the game:</strong> ⚙️ Settings → 👤 Account → <strong>Delete account and data</strong>. This deletes your cloud progress, your leaderboard scores and your account.</li>
+                <li><strong>Change your nickname:</strong> tap your name in the menu.</li>
+                <li><strong>Other requests:</strong> write to <strong class="contact-email"></strong>.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>8. Children</h2>
+            <p>The game can be played without signing in and without sending any personal data. Children under 12 should only sign in with a Google account with the permission and supervision of a parent or guardian. If you are a parent and want to delete a child's data, use "Delete account and data" or contact us.</p>
+        </section>
+
+        <section class="card">
+            <h2>9. Security</h2>
+            <p>Data is always encrypted in transit (HTTPS). In the database, each player can only read and change their own progress. Still, no system is 100% secure; if an incident affects you, we will let you know.</p>
+        </section>
+
+        <section class="card">
+            <h2>10. Changes to this policy</h2>
+            <p>If this policy changes, the date at the top will be updated. Important changes will be announced in the game.</p>
+        </section>
+    </div>
+
+    <!-- ===================== ESPAÑOL ===================== -->
+    <div data-lang="es">
+        <section class="card">
+            <h2>1. Quiénes somos</h2>
+            <p>Flippy Cat es un juego gratuito hecho por un desarrollador independiente. Esta política explica, de forma sencilla, qué datos usa el juego, para qué y cuáles son tus derechos, de acuerdo con la Ley General de Protección de Datos de Brasil (LGPD – Ley 13.709/2018).</p>
+            <p>Contacto de privacidad: <strong class="contact-email"></strong></p>
+        </section>
+
+        <section class="card">
+            <h2>2. Qué datos usamos</h2>
+            <ul>
+                <li><strong>Sin iniciar sesión:</strong> tu progreso (monedas, skins, récord, logros y ajustes) se guarda solo en tu dispositivo. No recibimos nada de eso.</li>
+                <li><strong>Con inicio de sesión de Google (opcional):</strong> Google nos comparte tu nombre, correo, foto y un identificador de la cuenta. También guardamos tu progreso para que no pierdas nada al cambiar de dispositivo.</li>
+                <li><strong>Ranking:</strong> si has iniciado sesión y juegas el modo clásico, tu <strong>nickname del juego</strong> y tu puntuación aparecen públicamente en el ranking. Tu nombre real y tu correo <strong>nunca</strong> aparecen.</li>
+                <li><strong>Estadísticas anónimas:</strong> contamos eventos como "partida iniciada" u "objeto comprado" para mejorar el juego, usando Umami. No usa cookies, no te identifica y no guarda datos personales.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>3. Para qué los usamos</h2>
+            <ul>
+                <li>Guardar y recuperar tu progreso en cualquier dispositivo.</li>
+                <li>Mostrar el ranking de puntuaciones.</li>
+                <li>Entender cómo se juega y hacer el juego más divertido y equilibrado.</li>
+            </ul>
+            <p>No vendemos tus datos, no mostramos anuncios y no usamos tus datos para marketing.</p>
+        </section>
+
+        <section class="card">
+            <h2>4. Bases legales</h2>
+            <ul>
+                <li><strong>Consentimiento:</strong> iniciar sesión es opcional; tú eliges usar tu cuenta de Google.</li>
+                <li><strong>Interés legítimo:</strong> estadísticas anónimas para mejorar el juego.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>5. Con quién se comparten los datos</h2>
+            <ul>
+                <li><strong>Google (Firebase):</strong> gestiona el inicio de sesión y guarda el progreso y el ranking.</li>
+                <li><strong>Umami:</strong> recibe solo las estadísticas anónimas.</li>
+                <li><strong>Netlify:</strong> aloja el sitio del juego.</li>
+            </ul>
+            <p>Estos servicios pueden guardar datos en servidores fuera de Brasil, según sus propias reglas de seguridad y privacidad.</p>
+        </section>
+
+        <section class="card">
+            <h2>6. Cuánto tiempo los guardamos</h2>
+            <p>Los datos de la cuenta se guardan mientras uses el juego. Puedes borrarlo todo cuando quieras (ver abajo).</p>
+        </section>
+
+        <section class="card">
+            <h2>7. Tus derechos</h2>
+            <p>Puedes pedir confirmar, ver, corregir o borrar tus datos, y retirar tu consentimiento en cualquier momento.</p>
+            <ul>
+                <li><strong>Borrar todo desde el juego:</strong> ⚙️ Ajustes → 👤 Cuenta → <strong>Eliminar cuenta y datos</strong>. Esto borra tu progreso en la nube, tus puntuaciones del ranking y tu cuenta.</li>
+                <li><strong>Cambiar el nickname:</strong> toca tu nombre en el menú.</li>
+                <li><strong>Otras solicitudes:</strong> escribe a <strong class="contact-email"></strong>.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>8. Niños</h2>
+            <p>El juego se puede jugar sin iniciar sesión y sin enviar ningún dato personal. Los menores de 12 años solo deben iniciar sesión con una cuenta de Google con la autorización y supervisión de un adulto responsable. Si eres responsable y quieres borrar los datos de un niño, usa "Eliminar cuenta y datos" o contáctanos.</p>
+        </section>
+
+        <section class="card">
+            <h2>9. Seguridad</h2>
+            <p>Los datos siempre viajan cifrados (HTTPS). En la base de datos, cada jugador solo puede leer y cambiar su propio progreso. Aun así, ningún sistema es 100% seguro; si ocurre un incidente que te afecte, te avisaremos.</p>
+        </section>
+
+        <section class="card">
+            <h2>10. Cambios en esta política</h2>
+            <p>Si esta política cambia, se actualizará la fecha de arriba. Los cambios importantes se avisarán dentro del juego.</p>
+        </section>
+    </div>
+
+    <a class="back" href="./" data-lang="pt">← Voltar ao jogo</a>
+    <a class="back" href="./" data-lang="en">← Back to the game</a>
+    <a class="back" href="./" data-lang="es">← Volver al juego</a>
+</main>
+
+<script>
+    // E-mail de contato da política (o mesmo em todos os idiomas). Preencha aqui.
+    const CONTACT_EMAIL = "flippycatsuporte@gmail.com";
+
+    const PENDING_TEXT = { pt: "(em breve)", en: "(coming soon)", es: "(próximamente)" };
+    const HTML_LANG = { pt: "pt-BR", en: "en", es: "es" };
+
+    function pickLanguage() {
+        const fromUrl = new URLSearchParams(location.search).get("lang");
+        let saved = null;
+
+        try {
+            saved = localStorage.getItem("flippyCatLanguage");
+        } catch (error) {
+            // Sem armazenamento.
+        }
+
+        const browser = (navigator.language || "pt").slice(0, 2);
+
+        return [fromUrl, saved, browser].find(lang => HTML_LANG[lang]) || "pt";
+    }
+
+    function showLanguage(lang) {
+        document.documentElement.lang = HTML_LANG[lang];
+        document.querySelectorAll("[data-lang]").forEach(el => el.classList.toggle("show", el.dataset.lang === lang));
+        document.querySelectorAll("[data-set-lang]").forEach(btn => btn.classList.toggle("active", btn.dataset.setLang === lang));
+        document.title = "Flippy Cat · " + document.querySelector('h1[data-lang="' + lang + '"]').textContent;
+
+        document.querySelectorAll(".contact-email").forEach(el => {
+            el.textContent = "";
+
+            if (CONTACT_EMAIL) {
+                const link = document.createElement("a");
+
+                link.href = "mailto:" + CONTACT_EMAIL;
+                link.textContent = CONTACT_EMAIL;
+                el.append(link);
+            } else {
+                el.textContent = PENDING_TEXT[lang];
+            }
+        });
+    }
+
+    document.querySelectorAll("[data-set-lang]").forEach(btn => {
+        btn.addEventListener("click", () => showLanguage(btn.dataset.setLang));
+    });
+
+    showLanguage(pickLanguage());
+</script>
+</body>
+</html>

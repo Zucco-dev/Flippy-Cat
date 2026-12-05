@@ -1,0 +1,20 @@
+# Regras de segurança do site no Netlify (o Netlify lê este arquivo sozinho).
+# - X-Frame-Options / frame-ancestors: outros sites não podem colocar o jogo dentro de uma moldura.
+# - X-Content-Type-Options: o navegador não "adivinha" o tipo dos arquivos.
+# - Referrer-Policy: não manda o endereço completo da página para outros sites.
+# - Permissions-Policy: o jogo não usa câmera, microfone, localização nem pagamentos.
+# - Cross-Origin-Opener-Policy: deixa a janelinha de login do Google funcionar.
+# - Strict-Transport-Security: sempre HTTPS.
+# - service-worker.js sem cache, para as atualizações chegarem rápido.
+
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Strict-Transport-Security: max-age=31536000
+
+/service-worker.js
+  Cache-Control: no-cache

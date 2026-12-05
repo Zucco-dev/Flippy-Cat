@@ -254,9 +254,12 @@ function selectScenario(scenarioId) {
         trackEvent("compra/cenario/" + scenario.id);
     }
 
+    const changed = player.selectedScenario !== scenarioId;
+
     player.selectedScenario = scenarioId;
 
     savePlayer();
+    if (changed) refreshMusicTheme();
     renderScenarios();
     updateCoinsDisplay();
 

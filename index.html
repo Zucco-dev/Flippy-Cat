@@ -13,7 +13,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=17">
 
     <style>
         .menu-hud {
@@ -913,6 +913,7 @@
                         <span>Entrar com Google</span>
                     </button>
                     <button type="button" class="settings-small" id="accountSignOut" hidden>Sair da conta</button>
+                    <button type="button" class="account-delete" id="accountDelete" hidden>🗑️ Excluir conta e dados</button>
                 </div>
             </div>
 
@@ -946,28 +947,8 @@
                 </div>
             </div>
 
-            <div class="settings-card">
-                <h3>💾 Salvar progresso</h3>
-                <p>Gere um código com tudo o que você conquistou (moedas, skins, cenários, recorde e conquistas). Guarde em um lugar seguro: com ele dá para restaurar em outro celular ou depois de limpar o navegador.</p>
-                <button id="exportProgress" class="reward-button" type="button">GERAR CÓDIGO</button>
-                <textarea id="exportCode" class="settings-code" readonly hidden aria-label="Código do progresso"></textarea>
-                <div class="settings-actions" id="exportActions" hidden>
-                    <button id="copyCode" class="settings-small" type="button">📋 Copiar</button>
-                    <button id="downloadCode" class="settings-small" type="button">⬇️ Baixar arquivo</button>
-                </div>
-            </div>
+            <a class="privacy-link" href="privacidade.html" target="_blank" rel="noopener">📄 Política de Privacidade</a>
 
-            <div class="settings-card">
-                <h3>📥 Restaurar progresso</h3>
-                <p>Cole um código salvo (ou escolha o arquivo). Atenção: isso substitui o progresso atual deste aparelho.</p>
-                <textarea id="importCode" class="settings-code" placeholder="Cole o código aqui" aria-label="Código para restaurar"></textarea>
-                <div class="settings-actions">
-                    <button id="importProgress" class="settings-small settings-danger" type="button">RESTAURAR</button>
-                    <label class="settings-small" for="importFile">📁 Escolher arquivo</label>
-                    <input id="importFile" type="file" accept=".txt,.json,text/plain" hidden>
-                </div>
-                <small id="importStatus" class="settings-status"></small>
-            </div>
         </section>
 
         <section class="missions-panel ranking-panel" id="rankingPanel" hidden>
@@ -1138,6 +1119,9 @@
 
                 <small class="welcome-note" id="welcomeStatus">Você pode entrar depois em ⚙️ Ajustes.</small>
 
+                <small class="welcome-legal">Menores de 12 anos: peçam ajuda a um responsável antes de entrar.</small>
+                <a class="privacy-link" href="privacidade.html" target="_blank" rel="noopener">📄 Política de Privacidade</a>
+
             </div>
         </div>
 
@@ -1174,33 +1158,33 @@
     </main>
 
     <!-- Código do jogo dividido em módulos; a ordem importa. -->
-    <script src="js/00-idiomas.js?v=14" defer></script>
-    <script src="js/00-idiomas-textos.js?v=14" defer></script>
-    <script src="js/00-estatisticas.js?v=14" defer></script>
-    <script src="js/01-base.js?v=14" defer></script>
-    <script src="js/02-audio.js?v=14" defer></script>
-    <script src="js/03-dados.js?v=14" defer></script>
-    <script src="js/04-jogador.js?v=14" defer></script>
-    <script src="js/05-perfil.js?v=14" defer></script>
-    <script src="js/06-loja-cenarios.js?v=14" defer></script>
-    <script src="js/07-skins.js?v=14" defer></script>
-    <script src="js/08-conquistas.js?v=14" defer></script>
-    <script src="js/09-loja.js?v=14" defer></script>
-    <script src="js/10-ajustes.js?v=14" defer></script>
-    <script src="js/11-fim-de-jogo.js?v=14" defer></script>
-    <script src="js/12-menu.js?v=14" defer></script>
-    <script src="js/13-controles.js?v=14" defer></script>
-    <script src="js/14-obstaculos.js?v=14" defer></script>
-    <script src="js/15-modos.js?v=14" defer></script>
-    <script src="js/16-fisica.js?v=14" defer></script>
-    <script src="js/17-cenarios-desenho.js?v=14" defer></script>
-    <script src="js/18-cenarios-lista.js?v=14" defer></script>
-    <script src="js/19-canos.js?v=14" defer></script>
-    <script src="js/20-gato.js?v=14" defer></script>
-    <script src="js/21-partida.js?v=14" defer></script>
-    <script src="js/22-instalar.js?v=14" defer></script>
-    <script src="js/23-conta.js?v=14" defer></script>
-    <script src="js/99-inicio.js?v=14" defer></script>
+    <script src="js/00-idiomas.js?v=17" defer></script>
+    <script src="js/00-idiomas-textos.js?v=17" defer></script>
+    <script src="js/00-estatisticas.js?v=17" defer></script>
+    <script src="js/01-base.js?v=17" defer></script>
+    <script src="js/02-audio.js?v=17" defer></script>
+    <script src="js/03-dados.js?v=17" defer></script>
+    <script src="js/04-jogador.js?v=17" defer></script>
+    <script src="js/05-perfil.js?v=17" defer></script>
+    <script src="js/06-loja-cenarios.js?v=17" defer></script>
+    <script src="js/07-skins.js?v=17" defer></script>
+    <script src="js/08-conquistas.js?v=17" defer></script>
+    <script src="js/09-loja.js?v=17" defer></script>
+    <script src="js/10-ajustes.js?v=17" defer></script>
+    <script src="js/11-fim-de-jogo.js?v=17" defer></script>
+    <script src="js/12-menu.js?v=17" defer></script>
+    <script src="js/13-controles.js?v=17" defer></script>
+    <script src="js/14-obstaculos.js?v=17" defer></script>
+    <script src="js/15-modos.js?v=17" defer></script>
+    <script src="js/16-fisica.js?v=17" defer></script>
+    <script src="js/17-cenarios-desenho.js?v=17" defer></script>
+    <script src="js/18-cenarios-lista.js?v=17" defer></script>
+    <script src="js/19-canos.js?v=17" defer></script>
+    <script src="js/20-gato.js?v=17" defer></script>
+    <script src="js/21-partida.js?v=17" defer></script>
+    <script src="js/22-instalar.js?v=17" defer></script>
+    <script src="js/23-conta.js?v=17" defer></script>
+    <script src="js/99-inicio.js?v=17" defer></script>
 
     <script>
         window.addEventListener("load", () => {

@@ -109,6 +109,11 @@ function collectPickup(pickup) {
         toast = t("⭐ Estrela dourada! Moedas-estrela valem {n} nos próximos canos.", { n: STAR_COIN_VALUE });
     }
 
+    // Reação do gato ao item (estrela e balão têm rosto próprio enquanto duram).
+    const reaction = { shield: "confident", shrink: "surprised", magnet: "happy", slow: "happy" }[pickup.type];
+
+    if (reaction) setCatFace(reaction, 700);
+
     trackEvent("powerup/" + pickup.type);
     showToast(toast);
     playPowerupSound();
@@ -124,6 +129,7 @@ function breakShield() {
 
     vibrate(60);
     playShieldBreakSound();
+    setCatFace("scared", 650);
     showToast(t("🛡️ O escudo te salvou!"));
 }
 

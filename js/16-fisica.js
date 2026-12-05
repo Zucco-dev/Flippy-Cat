@@ -91,6 +91,7 @@ function update(delta) {
                     earnCoin(reward);
                     trackDailyMissionProgress("specialCoins", 1);
                     showToast(t("Moeda especial! +{n} moedas 🪙", { n: reward }));
+                    setCatFace("happy", 500);
                     playScoreSound();
                     vibrate(25);
                     burstCoin(coinX, coinY, reward);
@@ -105,6 +106,7 @@ function update(delta) {
 
             if (Math.abs(bird.x - starX) < halfW + 12 && Math.abs(bird.y - starY) < halfH + 12) {
                 pipe.starTaken = true;
+                setCatFace("happy", 350);
                 earnCoin(STAR_COIN_VALUE);
                 addFloatingText(starX + 20, starY - 20, `+${STAR_COIN_VALUE} 🪙`, "#ffd45a");
                 addSparks(starX, starY, "#ffe27a", 12, 0.22);
@@ -115,6 +117,13 @@ function update(delta) {
 
         if (!pipe.passed && pipe.x + PIPE_WIDTH < bird.x) {
             pipe.passed = true;
+
+            // Passou raspando? O gato fecha os olhos de nervoso.
+            // (Com balão ou piscando de proteção ele atravessa, então não conta.)
+            if (pipe.closest !== undefined && pipe.closest < 9 && pipe.closest > -halfH &&
+                powerups.balloon <= 0 && powerups.invuln <= 0) {
+                setCatFace("squint", 550);
+            }
             score++;
             player.consecutivePipes++;
             if (gameMode === "classic") trackDailyMissionProgress("score", score, true);
@@ -179,6 +188,13 @@ function update(delta) {
         const hitsPipe =
             bird.y - halfH < pipe.top ||
             bird.y + halfH > pipe.bottom;
+
+        // Menor folga entre o gato e o cano enquanto passa por ele.
+        if (overlapsX && !pipe.passed) {
+            const gap = Math.min(bird.y - halfH - pipe.top, pipe.bottom - (bird.y + halfH));
+
+            pipe.closest = pipe.closest === undefined ? gap : Math.min(pipe.closest, gap);
+        }
 
         if (overlapsX && hitsPipe) {
             if (!absorbHit("pipe")) return;

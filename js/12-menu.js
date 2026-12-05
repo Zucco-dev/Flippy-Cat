@@ -80,6 +80,9 @@ function registerRecord() {
 
     recordBeatenThisMatch = true;
     player.recordsBroken++;
+
+    // Só comemora durante a partida (e não no primeiro jogo, quando todo ponto é recorde).
+    if (state === "running" && player.record > 0) setCatFace("sparkle", 1500);
     checkAllAchievements();
 }
 

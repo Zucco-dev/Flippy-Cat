@@ -1,8 +1,9 @@
-const CACHE_NAME = "flippy-cat-v14";
+const CACHE_NAME = "flippy-cat-v17";
 
 const FILES = [
     "./",
     "./index.html",
+    "./privacidade.html",
     "./style.css",
     "./js/00-idiomas.js",
     "./js/00-idiomas-textos.js",

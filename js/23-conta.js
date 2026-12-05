@@ -45,6 +45,7 @@ const accountCard = $("accountCard");
 const accountStatus = $("accountStatus");
 const accountSignInButton = $("accountSignIn");
 const accountSignOutButton = $("accountSignOut");
+const accountDeleteButton = $("accountDelete");
 const syncModal = $("syncModal");
 const syncCloudInfo = $("syncCloudInfo");
 const syncDeviceInfo = $("syncDeviceInfo");
@@ -154,13 +155,16 @@ function updateAccountUi() {
         accountStatus.textContent = t("Conectado como {name}. Seu progresso fica salvo na nuvem.", { name: accountUser.displayName || accountUser.email || "" });
         accountSignInButton.hidden = true;
         accountSignOutButton.hidden = false;
+        accountDeleteButton.hidden = false;
     } else {
         accountStatus.textContent = t("Entre com Google para salvar seu progresso na nuvem e aparecer no ranking.");
         accountSignInButton.hidden = false;
         accountSignOutButton.hidden = true;
+        accountDeleteButton.hidden = true;
     }
 
     accountSignInButton.disabled = accountBusy;
+    accountDeleteButton.disabled = accountBusy;
     welcomeGoogleButton.disabled = accountBusy;
 }
 
@@ -233,6 +237,78 @@ async function signOutAccount() {
         showToast(t("Você saiu da conta. O progresso continua neste aparelho."));
     } catch (error) {
         showToast(t("Não deu para sair agora. Tente de novo."));
+    }
+}
+
+// ----- Excluir conta e dados (direito do usuário pela LGPD; exigido pela Play Store) -----
+
+// O ranking semanal começou nesta semana; daqui em diante cada semana tem a sua pasta.
+const RANKING_LAUNCH_DATE = new Date(Date.UTC(2026, 11, 1));
+
+function weeksSinceLaunch() {
+    const weeks = new Set();
+    const end = Date.now() + 7 * 86400000;
+
+    for (let time = RANKING_LAUNCH_DATE.getTime(); time <= end; time += 7 * 86400000) {
+        weeks.add(currentWeekKey(new Date(time)));
+    }
+
+    return [...weeks].slice(-450);
+}
+
+function forgetCloudOnThisDevice() {
+    [CLOUD_UID_KEY, CLOUD_REV_KEY, RANK_CACHE_KEY].forEach(key => writeText(key, ""));
+    writeFlag(CLOUD_DIRTY_KEY, false);
+    writeFlag(ACCOUNT_KNOWN_KEY, false);
+}
+
+async function deleteAccountAndData() {
+    if (!accountUser || accountBusy) return;
+
+    const ok = window.confirm(t("Excluir sua conta e seus dados?\n\nIsso apaga para sempre o progresso salvo na nuvem e suas pontuações no ranking. O progresso deste aparelho continua aqui.\n\nEssa ação não pode ser desfeita."));
+
+    if (!ok) return;
+
+    const { dbModule, authModule } = firebaseModules;
+    const uid = accountUser.uid;
+
+    accountBusy = true;
+    cloudReady = false;
+    updateAccountUi();
+
+    if (cloudUploadTimer !== null) {
+        clearTimeout(cloudUploadTimer);
+        cloudUploadTimer = null;
+    }
+
+    try {
+        // Apaga progresso, ranking geral e rankings semanais de uma vez.
+        const batch = dbModule.writeBatch(firestoreDb);
+
+        batch.delete(dbModule.doc(firestoreDb, "users", uid));
+        batch.delete(dbModule.doc(firestoreDb, "ranking", uid));
+        weeksSinceLaunch().forEach(week => batch.delete(dbModule.doc(firestoreDb, "weekly", week, "scores", uid)));
+        await batch.commit();
+
+        // Apaga a conta. O Google pode pedir para confirmar o login antes.
+        try {
+            await authModule.deleteUser(accountUser);
+        } catch (error) {
+            if (!error || error.code !== "auth/requires-recent-login") throw error;
+
+            await authModule.reauthenticateWithPopup(accountUser, new authModule.GoogleAuthProvider());
+            await authModule.deleteUser(firebaseAuth.currentUser);
+        }
+
+        forgetCloudOnThisDevice();
+        trackEvent("conta/excluiu");
+        showToast(t("Sua conta e seus dados foram excluídos."));
+    } catch (error) {
+        cloudReady = Boolean(accountUser);
+        showToast(t("Não deu para excluir agora. Tente de novo mais tarde."));
+    } finally {
+        accountBusy = false;
+        updateAccountUi();
     }
 }
 
@@ -473,9 +549,12 @@ function currentWeekKey(date = new Date()) {
 }
 
 function rankingName() {
-    const nickname = (player.nickname || "").trim().slice(0, 20);
+    let nickname = (player.nickname || "").trim().slice(0, 20);
 
-    return nickname || `${t("Gato")} #${accountUser.uid.slice(0, 4).toUpperCase()}`;
+    // Nicknames antigos que não passam no filtro não vão para o ranking.
+    if (nickname && !isNicknameAllowed(nickname)) nickname = "";
+
+    return nickname ||`${t("Gato")} #${accountUser.uid.slice(0, 4).toUpperCase()}`;
 }
 
 function readRankCache() {
@@ -723,6 +802,12 @@ welcomeModal.addEventListener("keydown", event => {
 
 accountSignInButton.addEventListener("click", () => signInWithGoogle("ajustes"));
 accountSignOutButton.addEventListener("click", signOutAccount);
+accountDeleteButton.addEventListener("click", deleteAccountAndData);
+
+// Os links da política abrem no idioma do jogo.
+document.querySelectorAll(".privacy-link").forEach(link => {
+    link.href = "privacidade.html?lang=" + currentLanguage;
+});
 rankingButton.addEventListener("click", openRanking);
 closeRankingButton.addEventListener("click", closeRanking);
 rankingTabWeek.addEventListener("click", () => setRankingPeriod("week"));

@@ -445,7 +445,368 @@ function drawTrail(t, state, type) {
     t.restore();
 }
 
-function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0, cosmetics = null) {
+// ========================================
+// EXPRESSÕES DO GATO
+// ========================================
+//
+// Rostos possíveis:
+//   normal, blink (piscando), happy (^^), squint (>_<, passou raspando), scared (caindo rápido),
+//   surprised, determined (subindo), confident (pegou escudo), starEyes (estrela dourada),
+//   sparkle (novo recorde), dizzy (bateu), calm (Zen), yawn (bocejo), sleep (dormindo no menu).
+//
+// As coordenadas abaixo são as do desenho do gato (olhos em x = -28 e x = -10, y = -22).
+
+const CAT_EYES = [-28, -10];
+const CAT_EYE_Y = -22;
+const CAT_BLUSH_FACES = ["happy", "sparkle", "starEyes", "confident", "yawn"];
+
+function drawStarShape(target, x, y, outer, inner, rotation = -Math.PI / 2) {
+    target.beginPath();
+
+    for (let i = 0; i < 10; i++) {
+        const radius = i % 2 === 0 ? outer : inner;
+        const angle = rotation + (i * Math.PI) / 5;
+
+        target.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+    }
+
+    target.closePath();
+}
+
+function drawNormalEye(target, skin, cx, cy, sizeBoost = 1) {
+    target.fillStyle = skin.eye;
+    target.beginPath();
+    target.ellipse(cx, cy, 6.5 * sizeBoost, 8 * sizeBoost, -0.1, 0, Math.PI * 2);
+    target.fill();
+
+    target.fillStyle = "#ffffff";
+    target.beginPath();
+    target.arc(cx - 2, cy - 3, 2.3 * sizeBoost, 0, Math.PI * 2);
+    target.fill();
+}
+
+function drawCatEyes(target, skin, face) {
+    const cy = CAT_EYE_Y;
+
+    target.lineCap = "round";
+    target.lineJoin = "round";
+
+    CAT_EYES.forEach((cx, index) => {
+        // Direção do centro do rosto (para setinhas > < e sobrancelhas).
+        const inward = index === 0 ? 1 : -1;
+
+        switch (face) {
+            case "blink":
+            case "sleep":
+                target.strokeStyle = skin.dark;
+                target.lineWidth = 2.2;
+                target.beginPath();
+                target.moveTo(cx - 6, cy);
+                target.quadraticCurveTo(cx, cy + 4, cx + 6, cy);
+                target.stroke();
+                break;
+
+            case "happy":
+            case "yawn":
+                target.strokeStyle = skin.dark;
+                target.lineWidth = 2.4;
+                target.beginPath();
+                target.moveTo(cx - 6, cy + 2);
+                target.quadraticCurveTo(cx, cy - 6, cx + 6, cy + 2);
+                target.stroke();
+                break;
+
+            case "squint":
+                target.strokeStyle = skin.dark;
+                target.lineWidth = 2.4;
+                target.beginPath();
+                target.moveTo(cx - 5 * inward, cy - 5);
+                target.lineTo(cx + 4 * inward, cy);
+                target.lineTo(cx - 5 * inward, cy + 5);
+                target.stroke();
+                break;
+
+            case "scared":
+            case "surprised":
+                target.fillStyle = "#ffffff";
+                target.strokeStyle = skin.dark;
+                target.lineWidth = 1.4;
+                target.beginPath();
+                target.ellipse(cx, cy, 7.5, 8.5, 0, 0, Math.PI * 2);
+                target.fill();
+                target.stroke();
+
+                target.fillStyle = skin.eye;
+                target.beginPath();
+                target.arc(cx, cy + (face === "scared" ? 2 : 0), face === "scared" ? 2.6 : 3.4, 0, Math.PI * 2);
+                target.fill();
+                break;
+
+            case "starEyes":
+                target.fillStyle = "#ffd447";
+                target.strokeStyle = "#a8670f";
+                target.lineWidth = 1.2;
+                drawStarShape(target, cx, cy, 8, 3.6);
+                target.fill();
+                target.stroke();
+
+                target.fillStyle = "#fff8d0";
+                target.beginPath();
+                target.arc(cx - 1.5, cy - 2, 1.3, 0, Math.PI * 2);
+                target.fill();
+                break;
+
+            case "dizzy":
+                target.strokeStyle = skin.dark;
+                target.lineWidth = 2.4;
+                target.beginPath();
+                target.moveTo(cx - 5, cy - 5);
+                target.lineTo(cx + 5, cy + 5);
+                target.moveTo(cx + 5, cy - 5);
+                target.lineTo(cx - 5, cy + 5);
+                target.stroke();
+                break;
+
+            case "calm":
+                // Olhos semicerrados: só a metade de baixo aparece.
+                target.fillStyle = skin.eye;
+                target.beginPath();
+                target.ellipse(cx, cy + 1, 6.5, 5.5, 0, 0, Math.PI);
+                target.closePath();
+                target.fill();
+
+                target.strokeStyle = skin.dark;
+                target.lineWidth = 2;
+                target.beginPath();
+                target.moveTo(cx - 7, cy + 1);
+                target.lineTo(cx + 7, cy + 1);
+                target.stroke();
+                break;
+
+            case "sparkle":
+                drawNormalEye(target, skin, cx, cy, 1.08);
+
+                target.fillStyle = "#ffffff";
+                drawStarShape(target, cx + 2.5, cy + 2.5, 2.6, 1);
+                target.fill();
+                break;
+
+            default:
+                drawNormalEye(target, skin, cx, cy);
+        }
+
+        // Sobrancelhas para dar emoção.
+        if (["determined", "confident", "scared", "surprised"].includes(face)) {
+            const worried = face === "scared" || face === "surprised";
+            const innerY = worried ? cy - 17 : cy - 11;
+            const outerY = worried ? cy - 12 : cy - 16;
+
+            target.strokeStyle = skin.dark;
+            target.lineWidth = 3.2;
+            target.beginPath();
+            target.moveTo(cx - 7 * inward, outerY);
+            target.lineTo(cx + 6 * inward, innerY);
+            target.stroke();
+        }
+    });
+}
+
+function drawCatMouth(target, skin, face) {
+    target.strokeStyle = skin.dark;
+    target.lineWidth = 1.5;
+
+    // Risquinho do nariz até a boca.
+    target.beginPath();
+    target.moveTo(-19, -5);
+    target.lineTo(-19, -2);
+    target.stroke();
+
+    if (face === "scared" || face === "surprised" || face === "yawn") {
+        // Boca aberta em "O".
+        const big = face === "yawn";
+
+        target.fillStyle = "#7a2840";
+        target.beginPath();
+        target.ellipse(-19, big ? 3 : 2, big ? 4.5 : 3, big ? 6 : 3.8, 0, 0, Math.PI * 2);
+        target.fill();
+        target.stroke();
+
+        if (big) {
+            target.fillStyle = "#ff6f91";
+            target.beginPath();
+            target.ellipse(-19, 6.5, 3, 2, 0, 0, Math.PI * 2);
+            target.fill();
+        }
+
+        return;
+    }
+
+    if (face === "happy" || face === "sparkle" || face === "starEyes" || face === "confident") {
+        // Sorrisão aberto.
+        target.fillStyle = "#7a2840";
+        target.beginPath();
+        target.moveTo(-25, -2);
+        target.quadraticCurveTo(-19, 8, -13, -2);
+        target.closePath();
+        target.fill();
+        target.stroke();
+
+        target.fillStyle = "#ff6f91";
+        target.beginPath();
+        target.ellipse(-19, 2.5, 2.6, 1.8, 0, 0, Math.PI * 2);
+        target.fill();
+        return;
+    }
+
+    if (face === "dizzy") {
+        // Boca em zigue-zague.
+        target.beginPath();
+        target.moveTo(-25, 0);
+        target.lineTo(-22, -2);
+        target.lineTo(-19, 0);
+        target.lineTo(-16, -2);
+        target.lineTo(-13, 0);
+        target.stroke();
+        return;
+    }
+
+    if (face === "squint" || face === "determined") {
+        // Boca fechada e apertada.
+        target.beginPath();
+        target.moveTo(-23, -1);
+        target.quadraticCurveTo(-19, 0.5, -15, -1);
+        target.stroke();
+        return;
+    }
+
+    // Boquinha "w" de gato.
+    target.beginPath();
+    target.moveTo(-19, -2);
+    target.quadraticCurveTo(-23, 1, -25, -2);
+    target.moveTo(-19, -2);
+    target.quadraticCurveTo(-15, 1, -12, -2);
+    target.stroke();
+
+    if (face !== "sleep" && face !== "calm") {
+        target.fillStyle = "#ff6f91";
+        target.beginPath();
+        target.ellipse(-19, 1, 2.3, 3, 0, 0, Math.PI * 2);
+        target.fill();
+    }
+}
+
+// Gotinha de suor e estrelinhas de tontura.
+function drawCatFaceExtras(target, face) {
+    const now = performance.now();
+
+    if (face === "squint" || face === "scared") {
+        target.fillStyle = "#9fdcff";
+        target.strokeStyle = "#3d7fb0";
+        target.lineWidth = 1;
+        target.beginPath();
+        target.moveTo(6, -40);
+        target.quadraticCurveTo(12, -31, 6, -28);
+        target.quadraticCurveTo(0, -31, 6, -40);
+        target.fill();
+        target.stroke();
+    }
+
+    if (face === "dizzy") {
+        for (let i = 0; i < 3; i++) {
+            const angle = now / 260 + (i * Math.PI * 2) / 3;
+            const x = -15 + Math.cos(angle) * 20;
+            const y = -50 + Math.sin(angle) * 6;
+
+            target.fillStyle = "#ffe066";
+            target.strokeStyle = "#a8670f";
+            target.lineWidth = 1;
+            drawStarShape(target, x, y, 5, 2.2, angle);
+            target.fill();
+            target.stroke();
+        }
+    }
+}
+
+// ----- Qual rosto mostrar -----
+
+const catFace = { temp: "", tempUntil: 0, nextBlink: 0, blinkUntil: 0 };
+let menuLastInteraction = performance.now();
+
+// Expressão rápida por um tempo (ex.: pegou moeda, passou raspando).
+function setCatFace(face, ms) {
+    catFace.temp = face;
+    catFace.tempUntil = performance.now() + ms;
+}
+
+function isBlinking(now) {
+    if (now > catFace.nextBlink) {
+        catFace.blinkUntil = now + 130;
+        catFace.nextBlink = now + 2200 + Math.random() * 3200;
+    }
+
+    return now < catFace.blinkUntil;
+}
+
+function getGameCatFace() {
+    const now = performance.now();
+
+    if (state === "over") return "dizzy";
+
+    if (gameMode === "zen") return isBlinking(now) ? "blink" : "calm";
+
+    if (catFace.temp && now < catFace.tempUntil) return catFace.temp;
+
+    if (powerups.star > 0) return "starEyes";
+    if (powerups.balloon > 0) return "happy";
+
+    if (state === "running" || state === "paused") {
+        if (bird.velocity > 0.42) return "scared";
+        if (bird.velocity < -0.15) return "determined";
+    }
+
+    return isBlinking(now) ? "blink" : "normal";
+}
+
+// No menu: pisca; parado por um tempo, boceja e cochila.
+function getMenuCatFace() {
+    const now = performance.now();
+    const idle = now - menuLastInteraction;
+
+    if (idle > 22500) return "sleep";
+    if (idle > 20000) return "yawn";
+
+    return isBlinking(now) ? "blink" : "normal";
+}
+
+function wakeMenuCat() {
+    menuLastInteraction = performance.now();
+}
+
+document.addEventListener("pointerdown", wakeMenuCat);
+document.addEventListener("keydown", wakeMenuCat);
+
+// "Z z z" subindo da cabeça do gato dormindo (fora do desenho espelhado do gato).
+function drawSleepZs(target, x, y, scale) {
+    const now = performance.now();
+
+    target.save();
+    target.textAlign = "center";
+    target.textBaseline = "middle";
+
+    for (let i = 0; i < 3; i++) {
+        const k = ((now / 1600) + i / 3) % 1;
+        const size = (9 + i * 3) * scale;
+
+        target.globalAlpha = Math.sin(k * Math.PI) * 0.9;
+        target.fillStyle = "#ffffff";
+        target.font = `900 ${size}px Nunito, sans-serif`;
+        target.fillText("z", x + (12 + k * 26) * scale, y - (k * 40) * scale);
+    }
+
+    target.restore();
+}
+
+function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0, cosmetics = null, face = "normal") {
     target.save();
     target.translate(x, y);
     target.rotate(rotation);
@@ -602,17 +963,7 @@ function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0, cosmetics
     target.bezierCurveTo(-26, -18, -33, -17, -37, -13);
     target.fill();
 
-    target.fillStyle = skin.eye;
-    target.beginPath();
-    target.ellipse(-28, -22, 6.5, 8, -0.1, 0, Math.PI * 2);
-    target.ellipse(-10, -22, 6.5, 8, -0.1, 0, Math.PI * 2);
-    target.fill();
-
-    target.fillStyle = "#ffffff";
-    target.beginPath();
-    target.arc(-30, -25, 2.3, 0, Math.PI * 2);
-    target.arc(-12, -25, 2.3, 0, Math.PI * 2);
-    target.fill();
+    drawCatEyes(target, skin, face);
 
     target.fillStyle = skin.white;
     target.beginPath();
@@ -627,22 +978,10 @@ function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0, cosmetics
     target.closePath();
     target.fill();
 
-    target.strokeStyle = skin.dark;
-    target.lineWidth = 1.5;
-    target.beginPath();
-    target.moveTo(-19, -5);
-    target.lineTo(-19, -2);
-    target.quadraticCurveTo(-23, 1, -25, -2);
-    target.moveTo(-19, -2);
-    target.quadraticCurveTo(-15, 1, -12, -2);
-    target.stroke();
+    drawCatMouth(target, skin, face);
 
-    target.fillStyle = "#ff6f91";
-    target.beginPath();
-    target.ellipse(-19, 1, 2.3, 3, 0, 0, Math.PI * 2);
-    target.fill();
-
-    target.globalAlpha = 0.8;
+    // Bochechas mais coradas quando está feliz.
+    target.globalAlpha = CAT_BLUSH_FACES.includes(face) ? 1 : 0.8;
     target.fillStyle = skin.cheek;
     target.beginPath();
     target.ellipse(-34, -5, 3, 2.3, 0, 0, Math.PI * 2);
@@ -700,13 +1039,14 @@ function drawCatCharacter(target, x, y, skin, scale = 1, rotation = 0, cosmetics
     }
 
     drawCatCosmetics(target, cosmetics);
+    drawCatFaceExtras(target, face);
 
     target.restore();
 }
 
 function drawCat() {
     const skin = SKINS.find(item => item.id === player.selectedSkin) || SKINS[0];
-    drawCatCharacter(ctx, bird.x, bird.y, skin, 0.65 * catScale(), bird.rotation, player.equipped);
+    drawCatCharacter(ctx, bird.x, bird.y, skin, 0.65 * catScale(), bird.rotation, player.equipped, getGameCatFace());
 }
 
 let menuFlightTime = 0;
@@ -821,7 +1161,11 @@ function animateMenuFlight(timestamp) {
         updateTrail(menuTrail, player.equipped.trail, delta, flyX - 34 * catScale, flyY + 6 * catScale, 0.1 * trailScale, trailScale);
         drawTrail(menuFlightCtx, menuTrail, player.equipped.trail);
 
-        drawCatCharacter(menuFlightCtx, flyX, flyY, skin, catScale, flyRotation, player.equipped);
+        const face = getMenuCatFace();
+
+        drawCatCharacter(menuFlightCtx, flyX, flyY, skin, catScale, flyRotation, player.equipped, face);
+
+        if (face === "sleep") drawSleepZs(menuFlightCtx, flyX, flyY - 45 * catScale, catScale);
     }
 
     requestAnimationFrame(animateMenuFlight);

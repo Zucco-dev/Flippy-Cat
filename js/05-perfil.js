@@ -210,12 +210,72 @@ function updateProgress() {
     renderAchievements();
 }
 
+// ========================================
+// FILTRO DE NICKNAME
+// ========================================
+//
+// O nickname aparece para todo mundo no ranking, então palavrões e ofensas
+// (em português, inglês e espanhol) são bloqueados. Também pega truques como
+// "p0rr4", "f.u.c.k" ou "puuuta".
+
+// Palavras bloqueadas em qualquer parte do nome (longas o bastante para não pegar palavras normais).
+const BLOCKED_PARTS = [
+    "caralho", "buceta", "boceta", "arrombad", "punheta", "xoxota", "xereca", "cuzao", "filhodaputa",
+    "putaria", "vagabunda", "piroca", "viado", "fuck", "shit", "bitch", "cunt", "pussy", "nigg",
+    "whore", "slut", "asshole", "nazi", "hitler", "mierda", "joder", "cabron", "pendej",
+    "gilipollas", "culero", "chinga", "maricon"
+];
+
+// Palavras curtas: bloqueadas só quando aparecem sozinhas (assim "computador" não é barrado por "puta").
+const BLOCKED_WORDS = [
+    "porra", "puta", "puto", "foda", "fodase", "foder", "merda", "bosta", "cu", "cacete", "pica",
+    "rola", "corno", "fdp", "vsf", "pqp", "tnc", "bicha", "cock", "dick", "fag", "rape", "porn",
+    "sex", "sexo", "polla", "verga", "zorra", "cono"
+];
+
+const LEET_LETTERS = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", "$": "s", "!": "i" };
+
+function normalizeForFilter(text) {
+    return text
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/[013457@$!]/g, char => LEET_LETTERS[char]);
+}
+
+function collapseRepeats(text) {
+    return text.replace(/(.)\1+/g, "$1");
+}
+
+const BLOCKED_WORDS_COLLAPSED = BLOCKED_WORDS.map(collapseRepeats);
+
+function isNicknameAllowed(name) {
+    const normal = normalizeForFilter(name);
+    const lettersOnly = normal.replace(/[^a-z]/g, "");
+
+    if (BLOCKED_PARTS.some(part => lettersOnly.includes(part) || collapseRepeats(lettersOnly).includes(collapseRepeats(part)))) {
+        return false;
+    }
+
+    const words = normal.split(/[^a-z]+/).filter(Boolean);
+
+    return !words.some(word =>
+        BLOCKED_WORDS.includes(word) || BLOCKED_WORDS_COLLAPSED.includes(collapseRepeats(word))
+    );
+}
+
 function saveNickname() {
     const nickname = nicknameInput.value.trim();
 
     if (!nickname) {
         showToast(t("Digite um nickname primeiro! 🐱"));
         nicknameInput.focus();
+        return;
+    }
+
+    if (!isNicknameAllowed(nickname)) {
+        showToast(t("Esse nickname não é permitido. Escolha outro, por favor. 🙏"));
+        nicknameInput.value = player.nickname;
         return;
     }
 

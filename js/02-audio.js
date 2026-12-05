@@ -12,21 +12,130 @@ let musicIndex = 0;
 let nextNoteTime = 0;
 let musicButton = null;
 
-// Música mais suave para o menu.
-const MENU_MELODY = [
-    523.25, 659.25, 783.99, 659.25,
-    587.33, 523.25, 587.33, 659.25,
-    523.25, 587.33, 659.25, 783.99,
-    659.33, 587.33, 523.25, 0
-];
+// ========================================
+// TRILHA SONORA POR CENÁRIO
+// ========================================
+//
+// Cada cenário tem a sua música, com uma versão calma (menu) e uma animada (partida).
+// As notas são escritas como "C5 E5 G5 -" ("-" = pausa) e geradas pelo próprio jogo.
+//   wave:  timbre (sine = suave, triangle = macio, square = 8 bits, sawtooth = forte)
+//   beat:  duração de cada nota em segundos
+//   bell:  nota que soa e vai sumindo, como um sino
+//   echo:  repete a nota mais baixinho, dando sensação de espaço
+//   bass:  linha de baixo da partida (uma nota a cada "bassEvery" notas da melodia)
 
-// Música mais animada para a partida.
-const GAME_MELODY = [
-    523.25, 659.25, 783.99, 659.25,
-    587.33, 698.46, 783.99, 698.46,
-    523.25, 659.25, 880.00, 783.99,
-    698.46, 659.25, 587.33, 523.25
-];
+const NOTE_INDEX = { C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11 };
+
+function noteFrequency(name) {
+    const match = /^([A-G][#b]?)(\d)$/.exec(name);
+
+    if (!match) return 0;
+
+    const midi = (Number(match[2]) + 1) * 12 + NOTE_INDEX[match[1]];
+
+    return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function notes(text) {
+    return text.trim().split(/\s+/).map(noteFrequency);
+}
+
+const MUSIC_THEMES = {
+    // Floresta: a música original do jogo.
+    forest: {
+        menu: { melody: notes("C5 E5 G5 E5 D5 C5 D5 E5 C5 D5 E5 G5 E5 D5 C5 -"), beat: 0.42, wave: "triangle", volume: 0.018 },
+        game: { melody: notes("C5 E5 G5 E5 D5 F5 G5 F5 C5 E5 A5 G5 F5 E5 D5 C5"), beat: 0.29, wave: "square", volume: 0.025 },
+        bass: { follow: true, wave: "triangle", bassEvery: 2 }
+    },
+    // Espaço: notas longas e com eco, como flutuar.
+    space: {
+        menu: { melody: notes("A4 - E5 - C5 - B4 - A4 - G4 - E4 - - -"), beat: 0.5, wave: "sine", volume: 0.03, echo: true },
+        game: { melody: notes("A4 C5 E5 A5 G5 E5 C5 E5 F4 A4 C5 F5 E5 C5 G4 B4"), beat: 0.27, wave: "triangle", volume: 0.026, echo: true },
+        bass: { melody: notes("A2 F2 C3 G2"), wave: "sine", bassEvery: 4, volume: 0.05 }
+    },
+    // Mundo Doce: saltitante e agudo.
+    candy: {
+        menu: { melody: notes("C5 E5 G5 E5 A5 G5 E5 - F5 A5 G5 E5 D5 E5 C5 -"), beat: 0.36, wave: "triangle", volume: 0.02, staccato: true },
+        game: { melody: notes("C6 G5 E5 G5 C6 D6 E6 C6 A5 F5 A5 C6 B5 G5 D6 B5"), beat: 0.24, wave: "square", volume: 0.02, staccato: true },
+        bass: { melody: notes("C3 G2 C3 G2 F2 C3 G2 D3"), wave: "square", bassEvery: 2, volume: 0.022 }
+    },
+    // Cidade: clima lo-fi, com baixo andando.
+    city: {
+        menu: { melody: notes("E5 - D5 B4 - A4 - G4 B4 - D5 - C5 - A4 -"), beat: 0.45, wave: "triangle", volume: 0.02 },
+        game: { melody: notes("E5 G5 B5 A5 G5 E5 D5 E5 C5 E5 G5 F#5 E5 D5 B4 D5"), beat: 0.28, wave: "triangle", volume: 0.026 },
+        bass: { melody: notes("C3 E3 A2 C3 D3 F3 G2 B2"), wave: "sawtooth", bassEvery: 2, volume: 0.014 }
+    },
+    // Vulcão: tenso e rápido, com baixo pulsando.
+    volcano: {
+        menu: { melody: notes("E4 F4 E4 - G4 F4 E4 - D4 E4 F4 - E4 - - -"), beat: 0.42, wave: "triangle", volume: 0.024 },
+        game: { melody: notes("E5 E5 F5 E5 G5 F5 E5 D5 E5 E5 B4 C5 D5 C5 B4 C5"), beat: 0.22, wave: "square", volume: 0.02 },
+        bass: { melody: notes("E2 E2 E2 E2 E2 E2 E2 E2 C2 C2 C2 C2 D2 D2 B1 B1"), wave: "sawtooth", bassEvery: 1, volume: 0.02 }
+    },
+    // Deserto: escala árabe com um baixo contínuo.
+    desert: {
+        menu: { melody: notes("E4 F4 G#4 A4 - G#4 F4 E4 - - B4 A4 G#4 F4 E4 -"), beat: 0.44, wave: "triangle", volume: 0.022 },
+        game: { melody: notes("E5 F5 G#5 B5 A5 G#5 F5 E5 D5 E5 F5 G#5 F5 E5 D5 E5"), beat: 0.27, wave: "triangle", volume: 0.026 },
+        bass: { melody: notes("E2 E2 D2 E2"), wave: "triangle", bassEvery: 4, volume: 0.05, hold: true }
+    },
+    // Montanha Gelada: sininhos.
+    snow: {
+        menu: { melody: notes("G5 - D6 - B5 - A5 - G5 - E5 - F#5 - D5 -"), beat: 0.46, wave: "sine", volume: 0.035, bell: true },
+        game: { melody: notes("G5 B5 D6 B5 A5 C6 E6 C6 F#5 A5 D6 A5 G5 B5 D6 G6"), beat: 0.26, wave: "sine", volume: 0.03, bell: true },
+        bass: { melody: notes("G2 E2 C3 D3"), wave: "triangle", bassEvery: 4, volume: 0.04 }
+    },
+    // Fundo do Mar: lento, ondulando, com eco.
+    ocean: {
+        menu: { melody: notes("D5 - F5 - A5 - G5 F5 - E5 - D5 - C5 - -"), beat: 0.55, wave: "sine", volume: 0.032, echo: true, wobble: true },
+        game: { melody: notes("D5 F5 A5 C6 A5 F5 G5 A5 F5 D5 C5 D5 F5 E5 C5 A4"), beat: 0.3, wave: "sine", volume: 0.032, echo: true, wobble: true },
+        bass: { melody: notes("D3 Bb2 F2 C3"), wave: "sine", bassEvery: 4, volume: 0.05 }
+    }
+};
+
+function currentMusicTheme() {
+    const id = typeof player !== "undefined" && player.selectedScenario;
+
+    return MUSIC_THEMES[id] || MUSIC_THEMES.forest;
+}
+
+// Toca uma nota da trilha (com envelope de volume, sino, eco ou ondulação).
+function playMusicNote(frequency, startTime, length, wave, volume, options = {}) {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    oscillator.type = wave;
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+
+    if (options.wobble) {
+        // Vibrato lento, como uma onda.
+        const lfo = audioContext.createOscillator();
+        const depth = audioContext.createGain();
+
+        lfo.frequency.setValueAtTime(4.5, startTime);
+        depth.gain.setValueAtTime(frequency * 0.012, startTime);
+        lfo.connect(depth);
+        depth.connect(oscillator.frequency);
+        lfo.start(startTime);
+        lfo.stop(startTime + length * 1.7);
+    }
+
+    gain.gain.setValueAtTime(0.001, startTime);
+
+    if (options.bell) {
+        gain.gain.linearRampToValueAtTime(volume, startTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + length * 1.6);
+    } else {
+        const holdEnd = options.staccato ? 0.35 : 0.65;
+
+        gain.gain.linearRampToValueAtTime(volume, startTime + 0.03);
+        gain.gain.setValueAtTime(volume, startTime + length * holdEnd);
+        gain.gain.linearRampToValueAtTime(0.001, startTime + length * (holdEnd + 0.2));
+    }
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + length * 1.7);
+}
 
 function initializeAudio() {
     if (!audioContext) {
@@ -114,75 +223,35 @@ function scheduleMusicNote() {
     if (!audioContext || !musicEnabled) return;
 
     const isMenu = musicMode === "menu";
-    const melody = isMenu ? MENU_MELODY : GAME_MELODY;
+    const theme = currentMusicTheme();
+    const part = isMenu ? theme.menu : theme.game;
 
     while (nextNoteTime < audioContext.currentTime + 0.25) {
-        const frequency = melody[musicIndex % melody.length];
-
-        // Menu mais lento; partida mais rápida.
-        const beat = isMenu ? 0.42 : 0.29;
+        const frequency = part.melody[musicIndex % part.melody.length];
+        const beat = part.beat;
 
         // Pausa musical quando a nota é zero.
         if (frequency > 0) {
-            const melodyOscillator = audioContext.createOscillator();
-            const melodyGain = audioContext.createGain();
+            playMusicNote(frequency, nextNoteTime, beat, part.wave, part.volume, part);
 
-            // Menu com timbre suave; partida com timbre animado.
-            melodyOscillator.type = isMenu ? "triangle" : "square";
-            melodyOscillator.frequency.setValueAtTime(
-                frequency,
-                nextNoteTime
-            );
-
-            const volume = isMenu ? 0.018 : 0.025;
-
-            melodyGain.gain.setValueAtTime(0.001, nextNoteTime);
-            melodyGain.gain.linearRampToValueAtTime(
-                volume,
-                nextNoteTime + 0.04
-            );
-            melodyGain.gain.setValueAtTime(
-                volume,
-                nextNoteTime + beat * 0.65
-            );
-            melodyGain.gain.linearRampToValueAtTime(
-                0.001,
-                nextNoteTime + beat * 0.85
-            );
-
-            melodyOscillator.connect(melodyGain);
-            melodyGain.connect(audioContext.destination);
-
-            melodyOscillator.start(nextNoteTime);
-            melodyOscillator.stop(nextNoteTime + beat);
+            if (part.echo) {
+                playMusicNote(frequency, nextNoteTime + beat * 0.5, beat, part.wave, part.volume * 0.35, part);
+            }
         }
 
         // A linha de baixo toca apenas durante a partida.
-        if (!isMenu && musicIndex % 2 === 0) {
-            const bass = audioContext.createOscillator();
-            const bassGain = audioContext.createGain();
+        const bass = theme.bass;
 
-            bass.type = "triangle";
-            bass.frequency.setValueAtTime(
-                frequency / 2,
-                nextNoteTime
-            );
+        if (!isMenu && musicIndex % bass.bassEvery === 0) {
+            const step = Math.floor(musicIndex / bass.bassEvery);
+            const bassNote = bass.follow
+                ? frequency / 2
+                : bass.melody[step % bass.melody.length];
+            const length = bass.hold ? beat * bass.bassEvery : beat;
 
-            bassGain.gain.setValueAtTime(0.001, nextNoteTime);
-            bassGain.gain.linearRampToValueAtTime(
-                0.035,
-                nextNoteTime + 0.02
-            );
-            bassGain.gain.linearRampToValueAtTime(
-                0.001,
-                nextNoteTime + beat * 0.85
-            );
-
-            bass.connect(bassGain);
-            bassGain.connect(audioContext.destination);
-
-            bass.start(nextNoteTime);
-            bass.stop(nextNoteTime + beat);
+            if (bassNote > 0) {
+                playMusicNote(bassNote, nextNoteTime, length, bass.wave, bass.volume || 0.035);
+            }
         }
 
         musicIndex++;
@@ -215,6 +284,13 @@ function setMusicMode(mode) {
     musicMode = mode;
 
     if (modeChanged && musicEnabled && audioContext && audioContext.state === "running") {
+        startMusic();
+    }
+}
+
+// Trocou de cenário: recomeça a música com o tema novo.
+function refreshMusicTheme() {
+    if (musicEnabled && musicTimer !== null && audioContext && audioContext.state === "running") {
         startMusic();
     }
 }

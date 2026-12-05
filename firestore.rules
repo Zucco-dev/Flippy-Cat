@@ -48,12 +48,14 @@ service cloud.firestore {
     match /ranking/{uid} {
       allow read: if true;
       allow create, update: if validRankingWrite(uid);
+      allow delete: if isOwner(uid);
     }
 
     // Ranking da semana (ex.: weekly/2026-W49/scores/{uid}).
     match /weekly/{week}/scores/{uid} {
       allow read: if true;
       allow create, update: if week.matches('^[0-9]{4}-W[0-9]{2}$') && validRankingWrite(uid);
+      allow delete: if isOwner(uid);
     }
   }
 }
